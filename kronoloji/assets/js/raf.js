@@ -87,7 +87,7 @@ function hl(r){
 }
 const byDate = (a, b) => (a.iso || '9').localeCompare(b.iso || '9');
 function recHTML(r, showCat){
-  return `<li><button type="button" class="rec" data-id="${r.id}"><span class="d${r.status==='uncertain_date'?' u':''}">${esc(r.label)}${showCat && r.cat ? `<span class="c">${esc(r.cat)}</span>` : ''}</span><span class="t">${hl(r)}</span></button></li>`;
+  return `<li><button type="button" class="rec" data-id="${r.id}"><span class="d${r.approx?' u':''}">${esc(r.label)}${showCat && r.cat ? `<span class="c">${esc(r.cat)}</span>` : ''}</span><span class="t">${hl(r)}</span></button></li>`;
 }
 const SHOW = 12;
 function renderYear(){
@@ -172,7 +172,7 @@ function openRec(id, push = true){
   const rel = related(r);
   body.innerHTML = `<div class="dl-top"><span class="kind"><i class="dot k-${r.kind}"></i>${KL[r.kind]}${r.cats.length ? ', ' + esc(r.cats.join(', ')) : ''}</span><button class="x" type="button" aria-label="Kapat" data-close>×</button></div>
     <figure class="dl-art">${artHTML(r)}<figcaption>${r.img ? (r.credit ? 'Görsel: ' + esc(r.credit) : 'Özgün görsel') : 'Bu çizim yalnızca kayıttaki bilgilerle hazırlandı; özgün görsel eklendiğinde yerini alacak.'}${SLIP[r.status] ? ' Sarı not, kayıtta henüz kesinleşmemiş bir bilgiye işaret ediyor.' : ''}</figcaption></figure>
-    <p class="when">${r.status === 'uncertain_date' ? 'Yaklaşık ' : ''}${esc(r.label)}</p>
+    <p class="when">${r.approx ? 'Yaklaşık ' : ''}${esc(r.label)}</p>
     <h3 id="dlgT">${esc(r.title)}</h3>
     ${r.note ? `<p class="note">${esc(r.note)}</p>` : ''}
     <dl class="facts"><dt>Yıl</dt><dd>${r.year}</dd><dt>Kaynak durumu</dt><dd>${STL[r.status]}</dd><dt>Kayıt no</dt><dd>${r.id}</dd></dl>

@@ -78,6 +78,9 @@ Yayına çıkmadan önce sayfada şu temizlik yapılır (kaynak tablo değişmez
   tek kayıt olarak gösterilir ve tüm türleri taşır.
 - "2006–05–01 00:00:00" gibi tablo zaman damgaları "1 Mayıs 2006" olarak gösterilir.
 - Yılı olmayan tarihlere ("23 Şubat") yıl eklenir.
+- Tarihi henüz kesinleşmemiş kayıtlarda "yaklaşık" yalnızca tarihte ay adı yoksa yazılır
+  ("yaklaşık 2006"). Ay ve yıl varsa ("Ocak 2006", "Şubat–Mart 1991") tarih olduğu gibi
+  gösterilir. Sarı "tarihi?" notu ve kaynak durumu bundan etkilenmez.
 - Kategori alanındaki editör notları ve kısa iç kodlar (`osm4`, `kit 100` vb.)
   ve `D_` öneki herkese açık sayfada gösterilmez.
 - Yalnızca "[Gizli bilgi içeriyor]" olan kayıtlar gösterilmez.
