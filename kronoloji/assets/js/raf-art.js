@@ -80,7 +80,9 @@ function normalizeRow(row){
   /* "yaklaşık" is said only of a date that is still open and names no month: a month and
      a year ("Ocak 2006", "Şubat–Mart 1991") is shown as it stands */
   const approx = status === 'uncertain_date' && !MONTHS.some(m => label.includes(m));
-  return {id: clean(row.id), year, label, approx, iso, title: t, cats: cat ? [cat] : [], kind, status, note,
+  /* the same goes for the yellow slip: "tarihi?" is pencilled only on a date without a month */
+  const mark = approx || status !== 'uncertain_date' ? (SLIP[status] || '') : '';
+  return {id: clean(row.id), year, label, approx, slip: mark, iso, title: t, cats: cat ? [cat] : [], kind, status, note,
     code: CODE_FAM[full] ? full : code, group: clean(row.activity_group), img: imagePath(row.gorsel || row.image), credit: clean(row.gorsel_kaynak || row.image_credit)};
 }
 /* what a record is drawn as: the activity code, checked against its activity
@@ -174,7 +176,7 @@ function dayMon(r){
 }
 /* archivist's slip: an open question about the record, pencilled on a note */
 const SLIP = {uncertain_date:'tarihi?', needs_review:'kontrol edilecek', uncertain_category:'türü?'};
-const slip = r => SLIP[r.status] ? `<span class="slip">${SLIP[r.status]}</span>` : '';
+const slip = r => r.slip ? `<span class="slip">${r.slip}</span>` : '';
 function artHTML(r){
   const h = hsh(r.id), rot = ((h % 7) - 3) * .55, type = artType(r), era = eraOf(r.year)[0];
   /* a real image, when the sheet provides one, takes the drawing's place */
