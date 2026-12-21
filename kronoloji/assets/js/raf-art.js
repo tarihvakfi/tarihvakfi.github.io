@@ -3,13 +3,25 @@
 (function(){
 'use strict';
 const KINDS = ['event','publication','project','organizational','other'];
-const KL = {event:'Etkinlik',publication:'Yayın',project:'Proje',organizational:'Kurumsal',other:'Diğer'};
+/* the same four names on every page (site.js: KIND_LABELS) */
+const KL = {event:'Etkinlik',publication:'Yayın',project:'Proje',organizational:'Örgütsel iş',other:'Diğer'};
 const ST = ['verified','uncertain_date','needs_review','uncertain_category','other'];
-const STL = {verified:'Kaynaklarla doğrulandı',uncertain_date:'Tarihi henüz kesinleşmedi',needs_review:'Editör incelemesi bekliyor',uncertain_category:'Türü henüz kesinleşmedi',other:'Durum bilgisi yok'};
-const ASK = {uncertain_date:'Bu etkinliğin ya da yayının tam tarihini biliyor musunuz?',needs_review:'Bu kayıtla ilgili bildiğiniz bir ayrıntı var mı?',uncertain_category:'Bu kaydın ne tür bir çalışma olduğunu biliyor musunuz?',other:'Bu kayıtla ilgili bildiğiniz bir ayrıntı var mı?'};
+/* What the table knows about a record is said in two separate things (site.js says the same):
+   how exactly its date is known, and whether an editor still has to look at it. The sheet's
+   "verified" only ever meant "has a full date and nothing is flagged", so it is not shown as
+   a claim about sources. */
+const PREC = {day:'Tam tarihli', month:'Ay ve yıl belli', approx:'Tarihi yaklaşık'};
+const REVIEW = {needs_review:'Editör incelemesi bekliyor', uncertain_category:'Türü henüz kesinleşmedi'};
+const STL = {verified:PREC.day, uncertain_date:PREC.month, needs_review:REVIEW.needs_review, uncertain_category:REVIEW.uncertain_category, other:''};
+const ASK = {approx:'Bu etkinliğin ya da yayının tarihini biliyor musunuz?', month:'Bu etkinliğin hangi gün yapıldığını biliyor musunuz?', needs_review:'Bu kayıtla ilgili bildiğiniz bir ayrıntı var mı?', uncertain_category:'Bu kaydın ne tür bir çalışma olduğunu biliyor musunuz?'};
 const CONTRIB = 'contribute.html';
 const itemUrl = r => new URL('item.html?id=' + encodeURIComponent(r.id), location.href).href;
 const MONTHS = ['Ocak','Şubat','Mart','Nisan','Mayıs','Haziran','Temmuz','Ağustos','Eylül','Ekim','Kasım','Aralık'];
+/* The question a record's dialog asks its reader, if any. A month and a year is all a journal
+   issue or a book has, so a publication is not asked for its day; nor is a record that spans
+   months ("Şubat–Mart 1991") or sums up many activities. */
+const ONE_MONTH = new RegExp('^(' + MONTHS.join('|') + ') (19|20)\\d\\d$');
+const askOf = r => r.review ? ASK[r.status] : r.prec === 'approx' ? ASK.approx : (r.prec === 'month' && r.kind !== 'publication' && r.n === 1 && ONE_MONTH.test(r.label)) ? ASK.month : '';
 const SERIES = {'Toplumsal Tarih':'Toplumsal Tarih','İstanbul dergisi':'İstanbul Dergisi','New Perspectives on Turkey':'NPT','Toplumsal Tarih Akademi':'Toplumsal Tarih Akademi','Dergiler':'Dergi','Dergi (Toplumsal Tarih)':'Toplumsal Tarih','İstanbul Dergisi':'İstanbul Dergisi','Dergi (NPT)':'NPT','Dergi (Yerel Tarih)':'Yerel Tarih'};
 const FAMS = [
   {id:'konusma', name:'Konferanslar, paneller, seminerler', cats:['Konferans/Söyleşi','Panel','Seminer','Kurs/Seminer','Sempozyum','Kongre','Atölye']},
@@ -26,8 +38,17 @@ const eraOf = y => ERAS.find(e => y >= e[2] && y <= e[3]) || ERAS[ERAS.length-1]
 const catFam = {}; FAMS.forEach(f => f.cats.forEach(c => catFam[c] = f.id));
 const kindFam = {}; FAMS.forEach(f => { if (f.kind) kindFam[f.kind] = f.id; });
 
-const foldChar = c => { let l = c.toLocaleLowerCase('tr'); if (l.length !== 1) l = l[0]; if (l === 'ı') return 'i'; return l.normalize('NFD')[0]; };
+/* search text: lower case, Turkish letters to their plain forms (ı and İ to i, ö to o…), curly
+   quotes to straight ones. One character in, one character out, so positions still line up. */
+const foldChar = c => { let l = c.toLocaleLowerCase('tr'); if (l.length !== 1) l = l[0]; if (l === 'ı') return 'i'; if (l === '’' || l === '‘') return "'"; if (l === '“' || l === '”') return '"'; return l.normalize('NFD')[0]; };
 const fold = s => s.split('').map(foldChar).join('');
+/* a search is its words, all of which must occur; words in quotes must occur together */
+function searchTerms(q){
+  const out = []; const f = fold(String(q || ''));
+  f.replace(/"([^"]*)"?|(\S+)/g, (m, phrase, word) => { const t = (phrase !== undefined ? phrase : word).trim().replace(/\s+/g, ' '); if (t) out.push(t); return ''; });
+  return out;
+}
+const matchTerms = (hay, terms) => terms.every(t => hay.includes(t));
 const esc = s => s.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt = n => n.toLocaleString('tr-TR');
 const STOP = new Set(fold('ve ile için bir olarak tarih vakfı vakfının vakfı’nın konferansı konferans paneli panel söyleşi söyleşisi semineri seminer toplantısı toplantı sergisi sergi yayını kitap kitabı sayısı sayı dergisi dergi projesi proje istanbul türkiye üzerine hakkında yılı ilk olan gibi atölyesi atölye sempozyumu moderatör konuşması').split(' '));
@@ -64,6 +85,13 @@ function dateLabel(row, year){
   else if (!/\b(19|20)\d\d\b/.test(l)) l += ' ' + year;
   return l;
 }
+/* Rows are one record when they carry one text under one date. The archive pages group by this
+   same key (site.js asks for it here), so every page counts the same records. */
+const keyOf = (year, label, text) => year + '|' + label + '|' + fold(text);
+function recordKey(row){
+  const year = parseInt(row.year, 10), text = clean(row.description || row.title || row.raw_text);
+  return (!year || !text || isSecret(text)) ? '' : keyOf(year, dateLabel(row, year), text);
+}
 function imagePath(v){ v = clean(v); if (!v) return ''; return /^(https?:)?\/\//.test(v) || v.startsWith('/') || v.startsWith('assets/') ? v : IMG_DIR + v; }
 function normalizeRow(row){
   const year = parseInt(row.year, 10);
@@ -77,12 +105,15 @@ function normalizeRow(row){
   const status = ST.includes(row.verification_status) ? row.verification_status : 'other';
   const iso = /^\d{4}-\d\d-\d\d$/.test(clean(row.start_date)) ? clean(row.start_date) : '';
   const label = dateLabel(row, year);
-  /* "yaklaşık" is said only of a date that is still open and names no month: a month and
-     a year ("Ocak 2006", "Şubat–Mart 1991") is shown as it stands */
-  const approx = status === 'uncertain_date' && !MONTHS.some(m => label.includes(m));
-  /* the same goes for the yellow slip: "tarihi?" is pencilled only on a date without a month */
-  const mark = approx || status !== 'uncertain_date' ? (SLIP[status] || '') : '';
-  return {id: clean(row.id), year, label, approx, slip: mark, iso, title: t, cats: cat ? [cat] : [], kind, status, note,
+  /* how exactly the date is known: to the day, to the month ("Ocak 2006", "Şubat–Mart 1991"),
+     or more loosely (a year, a season, a span of years) */
+  const prec = iso ? 'day' : MONTHS.some(m => label.includes(m)) ? 'month' : 'approx';
+  /* "yaklaşık" is said only of a date that names no month; a month and a year is shown as it stands */
+  const approx = prec === 'approx';
+  const review = status === 'needs_review' || status === 'uncertain_category';
+  /* the yellow slip: an editor's open question first, otherwise "tarihi?" on a loose date */
+  const mark = review ? SLIP[status] : approx ? SLIP.uncertain_date : '';
+  return {id: clean(row.id), key: keyOf(year, label, title), year, label, prec, review, approx, slip: mark, iso, title: t, cats: cat ? [cat] : [], kind, status, note, n: 1,
     code: CODE_FAM[full] ? full : code, group: clean(row.activity_group), img: imagePath(row.gorsel || row.image), credit: clean(row.gorsel_kaynak || row.image_credit)};
 }
 /* what a record is drawn as: the activity code, checked against its activity
@@ -105,13 +136,15 @@ function finishRecord(r){
   r.toks = new Set(r.ft.split(/[^a-z0-9]+/).filter(w => w.length > 3 && !STOP.has(w)));
   return r;
 }
-/* one event entered once per type in the sheet becomes one record carrying all its types */
+/* One line of the table can stand for several activities: the editors repeat it once for each
+   activity it sums up, each row with its own code ("129 etkinlik" is 129 rows). Here those rows
+   are one record that carries all their types and remembers how many rows it stands for (n). */
 function prepareRecords(rows){
   const merged = new Map();
   rows.map(normalizeRow).filter(Boolean).forEach(r => {
-    const key = r.year + '|' + r.label + '|' + fold(r.title);
+    const key = r.key;
     const prev = merged.get(key);
-    if (prev) { r.cats.forEach(c => { if (!prev.cats.includes(c)) prev.cats.push(c); }); if (!prev.img && r.img) { prev.img = r.img; prev.credit = r.credit; } }
+    if (prev) { prev.n++; r.cats.forEach(c => { if (!prev.cats.includes(c)) prev.cats.push(c); }); if (!prev.img && r.img) { prev.img = r.img; prev.credit = r.credit; } if (r.review && !prev.review) { prev.review = true; prev.status = r.status; prev.slip = r.slip; } }
     else merged.set(key, r);
   });
   return [...merged.values()].map(finishRecord);
@@ -224,5 +257,5 @@ function shelfHTML(list, opts = {}){
   }).join('');
 }
 
-window.TVKArt = {KINDS, KL, ST, STL, ASK, CONTRIB, itemUrl, MONTHS, SERIES, FAMS, ERAS, eraOf, catFam, kindFam, foldChar, fold, esc, fmt, STOP, fixLabel, CODE_FAM, IMG_DIR, clean, publicCategory, isSecret, splitNote, dateLabel, imagePath, normalizeRow, finishRecord, prepareRecords, FAMW, signature, hsh, unq, NOUNY, isName, MON, COVERS, POSTERS, artType, parseBook, parseMag, parseTalk, dayMon, SLIP, slip, artHTML, objHTML, shelfHTML};
+window.TVKArt = {KINDS, KL, ST, STL, PREC, REVIEW, ASK, askOf, searchTerms, matchTerms, CONTRIB, itemUrl, MONTHS, SERIES, FAMS, ERAS, eraOf, catFam, kindFam, foldChar, fold, esc, fmt, STOP, fixLabel, CODE_FAM, IMG_DIR, clean, publicCategory, isSecret, splitNote, dateLabel, recordKey, imagePath, normalizeRow, finishRecord, prepareRecords, FAMW, signature, hsh, unq, NOUNY, isName, MON, COVERS, POSTERS, artType, parseBook, parseMag, parseTalk, dayMon, SLIP, slip, artHTML, objHTML, shelfHTML};
 })();

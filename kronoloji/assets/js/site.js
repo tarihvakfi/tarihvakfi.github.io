@@ -15,13 +15,30 @@ const KIND_LABELS = {
   unknown: "Belirsiz",
 };
 
-const STATUS_LABELS = {
-  verified: "Doğrulanmış",
-  needs_review: "Gözden geçirilecek",
-  uncertain_date: "Tarih belirsiz",
-  uncertain_category: "Kategori belirsiz",
-  empty_or_invalid: "Geçersiz",
+// What the table knows about a record is said in two separate things (raf-art.js says the
+// same on the front page): how exactly its date is known, and whether an editor still has
+// to look at it. The sheet's status "verified" only ever meant "has a full date and nothing
+// is flagged", so it is not shown as a claim about sources; "uncertain_date" covered both
+// "Ocak 2006" and "2006", which are now told apart.
+const PRECISION_ORDER = ["day", "month", "approx"];
+const PRECISION_LABELS = {
+  day: "Tam tarihli",
+  month: "Ay ve yıl belli",
+  approx: "Tarihi yaklaşık",
 };
+const PRECISION_COLORS = {
+  day: "#4f7b5b",
+  month: "#86a590",
+  approx: "#a26f26",
+};
+const REVIEW_LABELS = {
+  needs_review: "Editör incelemesi bekliyor",
+  uncertain_category: "Türü henüz kesinleşmedi",
+};
+const MONTH_NAMES = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"];
+// A note the endpoint adds to every date without a day. The page says the same thing under
+// "Tarih kesinliği", so the sentence is not repeated as a warning.
+const DATE_PRECISION_NOTE = /\s*Tarih kesin gün bilgisi içermiyor\.\s*/g;
 
 const KIND_COLORS = {
   event: "#4d6475",
@@ -32,13 +49,6 @@ const KIND_COLORS = {
   unknown: "#7b7169",
 };
 
-const STATUS_COLORS = {
-  verified: "#4f7b5b",
-  needs_review: "#a26f26",
-  uncertain_date: "#b56a5e",
-  uncertain_category: "#6f5f8f",
-  empty_or_invalid: "#7b7169",
-};
 
 const ACTIVITY_GROUPS = ["Toplantılar", "Yayınlar", "Toplantı ve yayın dışı etkinlikler", "Projeler", "BBM"];
 
@@ -47,8 +57,8 @@ const ACTIVITY_GROUP_LABELS = {
   Yayınlar: "Yayınlar",
   "Toplantı ve yayın dışı etkinlikler": "Etkinlikler",
   Projeler: "Projeler",
-  BBM: "BBM",
-  "Bilgi-Belge Merkezi": "BBM",
+  BBM: "Bilgi-Belge Merkezi",
+  "Bilgi-Belge Merkezi": "Bilgi-Belge Merkezi",
 };
 
 const ACTIVITY_GROUP_COLORS = {
@@ -144,11 +154,25 @@ const PERIOD_LABELS_BY_NUMBER = {
   6: "6. Dönem (2016–2020)",
   7: "7. Dönem (2021–2026)",
 };
+// Texts whose default wording changed while the editors' "Site Metinleri" tab still holds the
+// old sentence: a cell that contains one of these phrases is ignored and the page shows the
+// current default. A cell the editors rewrite is used as before.
 const LEGACY_CONTENT_GUARDS = {
-  "archive.footer.note": ["kayıt ID, erişim tarihi"],
-  "citation.format": ["kayıt {id}, erişim tarihi"],
+  "archive.footer.note": ["kayıt ID, erişim tarihi", "kayıt ID, kaynak, URL"],
+  "archive.hero.lead": ["doğrulama durumu ile"],
+  "archive.result_count": ["{start}-{end} arası gösteriliyor"],
+  "citation.format": ["kayıt {id}, erişim tarihi", "kaynak: {source}"],
   "filters.all_activity_codes": ["Tüm faaliyet kodları"],
-  "contribute.form.text": ["Google Form bağlantısı kesinleştiğinde"],
+  "contribute.form.text": ["Google Form bağlantısı kesinleştiğinde", "kayıt ID'si ve başlık"],
+  "contribute.hero.lead": ["kayıt ID'siyle birlikte toplanmalıdır"],
+  "contribute.footer.archive": ["Kayıt ID bulmak"],
+  "contribute.email.text": ["kayıt ID, önerilen düzeltme"],
+  "dashboard.chart.year.title": ["kayıt yoğunluğu"],
+  "dashboard.chart.year.text": ["toplam kayıt hacmini"],
+  "dashboard.chart.period.text": ["projeler, BBM ve diğer"],
+  "dashboard.selected.text": ["Dashboard filtreleriyle"],
+  "dashboard.footer.note": ["Dashboard özetler"],
+  "item.not_found": ["Bu kimlikle kayıt bulunamadı"],
 };
 let allRecords = [];
 let siteContent = {};
@@ -162,11 +186,18 @@ let staticAliasRows = null;
 let snapshotContent = {};
 let liveRequest = null;
 let retiredRecords = new Map();
+let groupIndex = null; // rows that share one text and date, by group key (see groupRows)
 
 document.addEventListener("DOMContentLoaded", () => {
   markCurrentNav();
   if (getLiveSource()) requestLiveData();
   boot().catch((error) => {
+    // the about page is text that needs no data; only its figures and the code list stay empty
+    if (document.body.dataset.page === "about") {
+      const codes = document.getElementById("aboutCodes");
+      if (codes) codes.innerHTML = `<tr><td colspan="4">Kod listesi şu anda yüklenemedi.</td></tr>`;
+      return;
+    }
     document.querySelector("main")?.insertAdjacentHTML(
       "afterbegin",
       `<div class="error">Veri yüklenemedi. Siteyi yerel olarak görüntülerken <code>python3 -m http.server</code> ile açmayı deneyin.<br>${escapeHtml(error.message)}</div>`,
@@ -178,6 +209,7 @@ async function boot() {
   currentPage = document.body.dataset.page;
   const [records, content] = await Promise.all([loadData(), loadSiteContent()]);
   allRecords = records;
+  groupIndex = null;
   siteContent = { ...content, ...snapshotContent };
   applySiteContent();
   if (currentPage === "home") initHome();
@@ -186,6 +218,7 @@ async function boot() {
   if (currentPage === "dashboard") initDashboard();
   if (currentPage === "item") initItem();
   if (currentPage === "contribute") initContribute();
+  if (currentPage === "about") initAbout();
   refreshLiveDataInBackground();
 }
 
@@ -312,6 +345,7 @@ async function refreshLiveDataInBackground() {
       throw new Error("live: response does not contain a record array");
     }
     allRecords = attachStaticAliases(normalizeRows(rows), staticAliases());
+    groupIndex = null;
     const liveContent = extractContent(payload);
     if (Object.keys(liveContent).length) {
       siteContent = { ...siteContent, ...liveContent };
@@ -343,6 +377,7 @@ function refreshCurrentPage() {
   }
   if (currentPage === "item") initItem();
   if (currentPage === "contribute") initContribute();
+  if (currentPage === "about") initAbout();
 }
 
 // IDs of records that were removed from the source sheet. Record IDs are never
@@ -380,8 +415,15 @@ function isLegacyContentValue(key, value) {
   return needles.some((needle) => text.includes(needle.toLocaleLowerCase("tr-TR")));
 }
 
+// A row whose whole text is the confidential marker has nothing to show. The front page
+// leaves such rows out (raf-art.js, isSecret); the other pages follow the same rule, so that
+// every page lists and counts the same records.
+function isWithheld(row) {
+  return /^\[?\s*gizli bilgi/i.test(cleanRecordValue(row.description || row.title || row.raw_text));
+}
+
 function normalizeRows(rows) {
-  return rows.map((row) => {
+  return rows.filter((row) => !isWithheld(row)).map((row) => {
     const enriched = row.activity_code ? row : { ...row, ...assignActivityCode(row.item_kind, row.category, row.raw_text, row.description) };
     const activityCode = normalizeActivityCode(enriched.activity_code);
     const visibleBaseCode = normalizeActivityCode(enriched.activity_code_base || activityCode.split("_")[0]);
@@ -393,6 +435,8 @@ function normalizeRows(rows) {
     const sourceRow = Number(enriched.source_row || 0);
     const period = normalizePeriodLabel(enriched.period || sourceSheet);
     const itemKind = cleanRecordValue(enriched.item_kind || "unknown");
+    const text = cleanRecordValue(enriched.description || enriched.title || enriched.raw_text);
+    const dateLabel = cleanRecordValue(enriched.date_display || enriched.year);
     const normalized = {
       ...enriched,
       period,
@@ -409,22 +453,34 @@ function normalizeRows(rows) {
       _aliases: recordAliases(normalized),
       _year: /^\d+$/.test(normalized.year || "") ? Number(normalized.year) : null,
       _sourceRow: Number(normalized.source_row || 0),
-      _search: normalize(
+      _text: text,
+      // how exactly the date is known: to the day, to the month, or more loosely
+      _precision: /^\d{4}-\d{2}-\d{2}$/.test(cleanRecordValue(normalized.start_date))
+        ? "day"
+        : MONTH_NAMES.some((month) => dateLabel.includes(month))
+          ? "month"
+          : "approx",
+      _review: REVIEW_LABELS[normalized.verification_status] ? normalized.verification_status : "",
+      // Rows that repeat one text under one date are one record (see groupRows). The key is
+      // the front page's own (raf-art.js), so the shelf and the archive count the same
+      // records; the second form is only for a page where that script did not load.
+      _groupKey:
+        (window.TVKArt && typeof window.TVKArt.recordKey === "function" && window.TVKArt.recordKey(normalized)) ||
+        `${normalized.year || ""}|${dateLabel}|${foldText(text)}`,
+      // What a search looks through: what the reader sees of the record. The working sheet's
+      // name, the period label (it holds years of its own) and status codes are left out, so
+      // "1995" finds 1995 and not the whole first period.
+      _search: foldText(
         [
           normalized.id,
-          normalized.period,
-          normalized.source_sheet,
-          normalized.item_kind,
-          normalized.category,
-          normalized.activity_code,
-          normalized.activity_code_base,
-          normalized.activity_group,
-          normalized.activity_label,
           normalized.title,
           normalized.description,
           normalized.date_display,
           normalized.year,
-          normalized.verification_status,
+          normalized.category,
+          normalized.activity_code,
+          normalized.activity_code_base,
+          normalized.activity_label,
         ].join(" "),
       ),
     };
@@ -667,28 +723,144 @@ function initTimeline() {
 
 function initArchive() {
   setupFilterOptions("archive", allRecords);
+  readUrlState("archive");
   addFilterListeners(["archiveSearch", "archiveKind", "archivePeriod", "archiveStatus", "archiveCode", "archiveYearFrom", "archiveYearTo", "archiveSort"], () => {
     archivePage = 1;
     renderArchive();
   });
   document.querySelectorAll("[data-archive-view]").forEach((button) => {
     button.addEventListener("click", () => {
-      archiveView = button.dataset.archiveView || "cards";
-      document.querySelectorAll("[data-archive-view]").forEach((item) => item.classList.toggle("active", item === button));
+      setArchiveView(button.dataset.archiveView);
       renderArchive();
     });
   });
+  document.getElementById("archiveDownload")?.addEventListener("click", downloadArchiveCsv);
   renderArchive();
+  restoreScroll();
+}
+
+function setArchiveView(view) {
+  archiveView = view === "table" ? "table" : "cards";
+  document.querySelectorAll("[data-archive-view]").forEach((item) => {
+    const active = item.dataset.archiveView === archiveView;
+    item.classList.toggle("active", active);
+    item.setAttribute("aria-pressed", String(active));
+  });
 }
 
 function initDashboard() {
-  renderMetrics("dashboardMetrics", allRecords);
   setupFilterOptions("dashboard", allRecords);
+  readUrlState("dashboard");
   addFilterListeners(["dashboardSearch", "dashboardKind", "dashboardPeriod", "dashboardStatus", "dashboardCode", "dashboardYearFrom", "dashboardYearTo"], () => {
     dashboardPage = 1;
     renderDashboard();
   });
+  // the year chart is drawn to the width it has, so it is drawn again when that changes
+  let resizeTimer = 0;
+  let lastWidth = window.innerWidth;
+  window.addEventListener("resize", () => {
+    if (window.innerWidth === lastWidth) return;
+    lastWidth = window.innerWidth;
+    window.clearTimeout(resizeTimer);
+    resizeTimer = window.setTimeout(() => renderYearChart("dashboardYearChart", filterRecords("dashboard", allRecords)), 150);
+  });
   renderDashboard();
+}
+
+// The search and the filters are kept in the page's address, so a result can be shared,
+// bookmarked, and found again with the back button. Values that are the page's defaults are
+// left out of the address.
+const URL_FILTERS = [
+  ["Search", "q"],
+  ["Kind", "kind"],
+  ["Period", "period"],
+  ["Status", "status"],
+  ["Code", "code"],
+  ["YearFrom", "from"],
+  ["YearTo", "to"],
+];
+
+function readUrlState(prefix) {
+  const params = new URLSearchParams(window.location.search);
+  URL_FILTERS.forEach(([name, key]) => {
+    const element = document.getElementById(`${prefix}${name}`);
+    let value = params.get(key);
+    if (!element || value === null) return;
+    if (name === "Period") {
+      // the address carries the period's number; the list holds its full name
+      const option = [...element.options].find((item) => periodNumberFromText(item.value) === Number(value));
+      value = option ? option.value : "";
+    }
+    if (element.tagName === "SELECT" && ![...element.options].some((option) => option.value === value)) return;
+    if (element.type === "number" && !/^\d{4}$/.test(value)) return;
+    element.value = value;
+  });
+  const page = Number(params.get("page"));
+  if (prefix === "archive") {
+    const sort = document.getElementById("archiveSort");
+    if (sort && [...sort.options].some((option) => option.value === params.get("sort"))) sort.value = params.get("sort");
+    setArchiveView(params.get("view"));
+    if (page > 1) archivePage = Math.floor(page);
+  }
+  if (prefix === "dashboard" && page > 1) dashboardPage = Math.floor(page);
+}
+
+function writeUrlState(prefix) {
+  const params = new URLSearchParams();
+  URL_FILTERS.forEach(([name, key]) => {
+    const element = document.getElementById(`${prefix}${name}`);
+    let value = element ? element.value.trim() : "";
+    if (!value) return;
+    if (name === "Period") value = String(periodNumberFromText(value) || "");
+    if (name === "YearFrom" && value === element.min) return;
+    if (name === "YearTo" && value === element.max) return;
+    if (value) params.set(key, value);
+  });
+  if (prefix === "archive") {
+    const sort = document.getElementById("archiveSort")?.value || "chronological";
+    if (sort !== "chronological") params.set("sort", sort);
+    if (archiveView === "table") params.set("view", "table");
+    if (archivePage > 1) params.set("page", String(archivePage));
+  }
+  if (prefix === "dashboard" && dashboardPage > 1) params.set("page", String(dashboardPage));
+  const query = params.toString();
+  try {
+    window.history.replaceState(window.history.state, "", `${window.location.pathname}${query ? `?${query}` : ""}${window.location.hash}`);
+  } catch {
+    // the address is a convenience; the page works without it
+  }
+  if (prefix === "dashboard") {
+    // "Arşivde ara" opens the archive with the search and filters chosen here
+    params.delete("page");
+    const filters = params.toString();
+    document.querySelectorAll("[data-archive-link]").forEach((link) => {
+      link.setAttribute("href", `archive.html${filters ? `?${filters}` : ""}`);
+    });
+  }
+}
+
+// Coming back from a record (back button), the list is where it was left. The browser cannot
+// do this by itself, because the list is drawn after the data has been read.
+const SCROLL_KEY = "tvk-archive-scroll";
+
+function restoreScroll() {
+  window.addEventListener("pagehide", () => {
+    try {
+      window.sessionStorage.setItem(SCROLL_KEY, JSON.stringify({ url: window.location.href, y: Math.round(window.scrollY) }));
+    } catch {
+      // private browsing: nothing is remembered, nothing breaks
+    }
+  });
+  try {
+    const saved = JSON.parse(window.sessionStorage.getItem(SCROLL_KEY) || "null");
+    const navigation = performance.getEntriesByType("navigation")[0];
+    if (saved && saved.url === window.location.href && navigation && navigation.type === "back_forward") {
+      // after the drawings have been added to the cards (raf-enhance.js), which changes their height
+      window.requestAnimationFrame(() => window.scrollTo(0, saved.y));
+    }
+  } catch {
+    // see above
+  }
 }
 
 function addFilterListeners(ids, handler) {
@@ -721,46 +893,152 @@ function initItem() {
       target.innerHTML = `<div class="note">${escapeHtml(message)} <a href="archive.html">${escapeHtml(contentText("item.footer.archive", "Arşive dön"))}</a></div>`;
       return;
     }
-    target.innerHTML = `<div class="error">${escapeHtml(contentFormat("item.not_found", { id: id || "" }, `Bu kimlikle kayıt bulunamadı: ${id || ""}`))}</div>`;
+    target.innerHTML = `<div class="error">${escapeHtml(contentFormat("item.not_found", { id: id || "" }, `Bu numarayla kayıt bulunamadı: ${id || ""}`))}</div>`;
     return;
   }
-  document.title = `${record.title || record.id} | Tarih Vakfı Dijital Kronolojisi`;
+  const rows = rowsOfRecord(record);
+  const { title, rest, short } = titleParts(record);
+  const note = cleanRecordValue(String(record.public_note || "").replace(DATE_PRECISION_NOTE, " "));
+  const categoryDiffers = record.category && record.category !== record.activity_label;
+  document.title = `${short} | Tarih Vakfı Dijital Kronolojisi`;
+  setPageDescription(`${dateText(record)}. ${KIND_LABELS[record.item_kind] || ""}: ${record._text || record.title || ""}`);
   const citation = makeCitation(record);
   target.innerHTML = `
     <section class="record-detail">
       <article class="detail-box">
-        <p class="eyebrow">${escapeHtml(record.date_display || record.year || "Tarih belirsiz")}</p>
-        <h1>${escapeHtml(record.title || record.raw_text || record.id)}</h1>
-        <div class="item-meta">
-          ${badge(record.item_kind, "kind")}
-          ${badge(record.verification_status, "status")}
-          ${activityBadge(record)}
-          <span class="badge">${escapeHtml(record.period || "")}</span>
-          <span class="badge">${escapeHtml(record.category || "Kategori yok")}</span>
-        </div>
-        <p class="lead">${escapeHtml(record.description || record.raw_text || "")}</p>
-        ${record.public_note ? `<div class="note">${escapeHtml(record.public_note)}</div>` : ""}
+        <p class="eyebrow">${escapeHtml(dateText(record))}</p>
+        <h1 class="${lengthClass(title)}">${escapeHtml(title)}</h1>
+        ${cardMeta(rows, false)}
+        ${rest ? `<p class="lead">${escapeHtml(rest)}</p>` : ""}
+        ${
+          rows.length > 1
+            ? `<div class="record-group">
+          <p>${escapeHtml(contentFormat("item.group.text", { count: formatCount(rows.length) }, "Bu kayıt {count} faaliyeti tek metinde özetler. Çalışma tablosunda her faaliyet ayrı bir satırdır ve kendi koduyla sayılır:"))}</p>
+          <ul>${activityBreakdown(rows)
+            .map(([label, count]) => `<li><span>${escapeHtml(label)}</span><b>${formatCount(count)}</b></li>`)
+            .join("")}</ul>
+        </div>`
+            : ""
+        }
+        ${note ? `<div class="note">${escapeHtml(note)}</div>` : ""}
       </article>
       <aside class="detail-box">
         <h2>${escapeHtml(contentText("item.info.title", "Kayıt Bilgisi"))}</h2>
         <dl class="detail-list">
-          ${detailRow(contentText("item.field.id", "Kayıt ID"), record.id)}
-          ${detailRow(contentText("item.field.period", "Dönem"), record.period)}
+          ${detailRow(contentText("item.field.record_no", "Kayıt no"), record.id)}
+          ${detailRow(contentText("item.field.date", "Tarih"), dateText(record))}
+          ${detailRow(contentText("item.field.date_precision", "Tarih kesinliği"), PRECISION_LABELS[record._precision])}
+          ${record._review ? detailRow(contentText("item.field.review", "İnceleme"), REVIEW_LABELS[record._review]) : ""}
           ${detailRow(contentText("item.field.kind", "Tür"), KIND_LABELS[record.item_kind] || record.item_kind)}
-          ${detailRow(contentText("item.field.category", "Kategori"), record.category || contentText("common.unspecified", "Belirtilmemiş"))}
-          ${detailRow(contentText("item.field.activity_code", "Faaliyet kodu"), activityText(record))}
-          ${detailRow(contentText("item.field.activity_status", "Kod durumu"), activityStatusText(record))}
-          ${detailRow(contentText("item.field.date", "Tarih"), record.date_display || record.year || contentText("common.unspecified", "Belirtilmemiş"))}
-          ${detailRow(contentText("item.field.source", "Kaynak"), sourceAddress(record))}
-          ${detailRow(contentText("item.field.status", "Durum"), STATUS_LABELS[record.verification_status] || record.verification_status)}
+          ${detailRow(contentText("item.field.activity", "Faaliyet türü"), rows.length > 1 ? activityBreakdown(rows).map(([label]) => label).join(", ") : activityText(record))}
+          ${categoryDiffers ? detailRow(contentText("item.field.category", "Kategori"), record.category) : ""}
+          ${detailRow(contentText("item.field.period", "Dönem"), record.period)}
+          ${detailRow(contentText("item.field.table_place", "Çalışma tablosundaki yeri"), tablePlace(record, rows))}
         </dl>
+        <p class="mini-note"><a href="about.html#duzen">${escapeHtml(contentText("item.fields_help", "Bu alanlar ne anlama geliyor?"))}</a></p>
         <button class="button" type="button" data-copy="${escapeAttr(citation)}">${escapeHtml(contentText("record.copy_citation", "Atıfı kopyala"))}</button>
-        <p class="copy-status" id="copyStatus"></p>
+        <p class="copy-status" id="copyStatus" role="status"></p>
         <p><a href="${escapeAttr(correctionUrl(record))}">${escapeHtml(contentText("item.suggest_correction", "Bu kayıt için düzeltme öner"))}</a></p>
       </aside>
     </section>
   `;
   attachCopyButtons();
+}
+
+// Where the record stands in the editors' working sheet. It is not a source: it only helps
+// an editor find the row, and it moves when rows are added above it.
+function tablePlace(record, rows) {
+  const sheet = shortPeriodLabel(record.period);
+  const place = `${sheet} sayfası, ${sourceAddress(record)}`;
+  return rows.length > 1 ? `${place} ve ${formatCount(rows.length - 1)} satır daha` : place;
+}
+
+// The page's description, for search engines and link previews that run the page's script.
+function setPageDescription(text) {
+  const value = trimText(compactText(text), 200);
+  document.querySelectorAll('meta[name="description"], meta[property="og:description"]').forEach((meta) => meta.setAttribute("content", value));
+  document.querySelector('meta[property="og:title"]')?.setAttribute("content", document.title);
+}
+
+// The about page explains how the chronology is kept; the figures in its sentences are
+// counted from the data the visitor is looking at, so they never go stale.
+function initAbout() {
+  const rows = allRecords;
+  if (!rows.length) return;
+  const entries = groupRows(rows);
+  const repeated = entries.filter((entry) => entry.length > 1).sort((a, b) => b.length - a.length);
+  const precision = countBy(rows, (row) => row._precision);
+  const [minYear, maxYear] = getYearRange(rows);
+  const first = sortRecords(rows)[0];
+  const largest = repeated[0];
+  const stats = {
+    records: formatCount(entries.length),
+    activities: formatCount(rows.length),
+    year_from: minYear,
+    year_to: maxYear,
+    day: precision.day ? formatCount(precision.day) : "",
+    month: precision.month ? formatCount(precision.month) : "",
+    approx: precision.approx ? formatCount(precision.approx) : "",
+    review: rows.some((row) => row._review) ? formatCount(rows.filter((row) => row._review).length) : "",
+    repeated: formatCount(repeated.length),
+    first_date: first ? first.date_display || first.year : "",
+    first_title: first ? first.title : "",
+    largest_count: largest ? formatCount(largest.length) : "",
+    largest_date: largest ? largest[0].date_display || largest[0].year : "",
+    largest_title: largest ? shortText(titleParts(largest[0]).title, 90) : "",
+    citation: first ? makeCitation(first) : "",
+  };
+  document.querySelectorAll("[data-stat]").forEach((element) => {
+    const value = stats[element.dataset.stat];
+    if (value !== undefined && value !== "") element.textContent = value;
+  });
+  const links = { first, largest: largest && largest[0] };
+  document.querySelectorAll("[data-stat-link]").forEach((element) => {
+    const row = links[element.dataset.statLink];
+    if (row) element.setAttribute("href", `item.html?id=${encodeURIComponent(row.id)}`);
+  });
+  document.querySelectorAll("[data-stat-if]").forEach((element) => {
+    element.hidden = !stats[element.dataset.statIf];
+  });
+
+  // one drawing of each kind, taken from the records themselves
+  const arts = document.getElementById("aboutArts");
+  const art = window.TVKArt;
+  if (arts && art) {
+    const names = { book: "Kitap", mag: "Dergi", ticket: "Toplantı", poster: "Sergi ya da gösteri", folder: "Proje" };
+    const prepared = art.prepareRecords(rows);
+    arts.innerHTML = Object.keys(names)
+      .map((type) => {
+        const record = art.signature(prepared.filter((item) => art.artType(item) === type && !item.slip && item.title.length < 80));
+        return record
+          ? `<a class="about-art" href="item.html?id=${encodeURIComponent(record.id)}">${art.artHTML(record)}<span class="about-art-name">${escapeHtml(names[type])}<span class="about-sr">: ${escapeHtml(record.title)}</span></span></a>`
+          : "";
+      })
+      .join("");
+  }
+
+  // the activity codes in use, with the names the editors' code list gives them
+  const table = document.getElementById("aboutCodes");
+  if (!table) return;
+  const codes = new Map();
+  rows.forEach((row) => {
+    const code = row.activity_code_base || row.activity_code;
+    if (!code) return;
+    if (!codes.has(code)) codes.set(code, { code, count: 0, labels: {}, group: row.activity_group || "" });
+    const item = codes.get(code);
+    item.count += 1;
+    if (row.activity_label) item.labels[row.activity_label] = (item.labels[row.activity_label] || 0) + 1;
+  });
+  const groupOrder = (group) => (ACTIVITY_GROUPS.indexOf(group) + 1 || ACTIVITY_GROUPS.length + 1);
+  table.innerHTML = [...codes.values()]
+    .map((item) => ({ ...item, label: Object.entries(item.labels).sort((a, b) => b[1] - a[1])[0]?.[0] || "" }))
+    .filter((item) => item.label)
+    .sort((a, b) => groupOrder(a.group) - groupOrder(b.group) || b.count - a.count || a.code.localeCompare(b.code, "tr"))
+    .map(
+      (item) =>
+        `<tr><td class="record-no">${escapeHtml(item.code)}</td><td>${escapeHtml(item.label)}</td><td>${escapeHtml(item.group === "BBM" ? "Bilgi-Belge Merkezi" : item.group)}</td><td class="num">${formatCount(item.count)}</td></tr>`,
+    )
+    .join("");
 }
 
 function initContribute() {
@@ -777,11 +1055,21 @@ function initContribute() {
   form.dataset.ready = "1";
   form.addEventListener("input", updateCorrectionMailFallback);
   form.addEventListener("change", updateCorrectionMailFallback);
+  // a suggestion for a record that is missing has no record number to give
+  const syncRecordNumber = () => {
+    const field = document.getElementById("correctionRecordId");
+    const isNew = Boolean(form.querySelector('input[name="topics"][data-new-record]:checked'));
+    if (field) field.required = !isNew;
+    form.classList.toggle("is-new-record", isNew);
+  };
+  form.addEventListener("change", syncRecordNumber);
+  syncRecordNumber();
   form.addEventListener("reset", () => {
     window.setTimeout(() => {
       hydrateCorrectionForm(true);
       updateCorrectionMailFallback();
       setText("correctionStatus", "");
+      form.dispatchEvent(new Event("change"));
     });
   });
   form.addEventListener("submit", handleCorrectionSubmit);
@@ -822,7 +1110,7 @@ function handleCorrectionSubmit(event) {
   const form = event.currentTarget;
   if (!form.querySelector('input[name="topics"]:checked')) {
     event.preventDefault();
-    setText("correctionStatus", "Lütfen en az bir düzeltme konusu seçin.");
+    setText("correctionStatus", "Lütfen en az bir konu seçin.");
     return;
   }
 
@@ -832,13 +1120,13 @@ function handleCorrectionSubmit(event) {
   if (!correctionEndpointUrl()) {
     event.preventDefault();
     window.location.href = buildCorrectionMailto();
-    setText("correctionStatus", "Form endpoint'i tanımlı değil; e-posta taslağı açıldı.");
+    setText("correctionStatus", "Form şu anda gönderilemiyor; e-posta taslağı açıldı.");
     return;
   }
 
   setText("correctionStatus", "Öneri gönderiliyor...");
   window.setTimeout(() => {
-    setText("correctionStatus", "Öneri gönderildi. Yanıtlar Düzeltme Önerileri sekmesine işlenir; sorun olursa e-posta yedeğini kullanabilirsiniz.");
+    setText("correctionStatus", "Öneri gönderildi. Kronoloji ekibi öneriyi inceleyecek; bir sorun olursa aynı bilgileri e-postayla da iletebilirsiniz.");
   }, 900);
 }
 
@@ -856,14 +1144,14 @@ function buildCorrectionMailto() {
   const subject = "Tarih Vakfı Dijital Kronoloji Düzeltme Önerisi";
   const topics = [...document.querySelectorAll('input[name="topics"]:checked')].map((item) => item.value).join(", ");
   const lines = [
-    `Kayıt ID: ${formValue("correctionRecordId")}`,
+    `Kayıt no: ${formValue("correctionRecordId")}`,
     `Kayıt başlığı: ${formValue("correctionRecordTitle")}`,
-    `Düzeltme konusu: ${topics}`,
+    `Konu: ${topics}`,
     "",
     "Mevcut bilgi:",
     formValue("correctionCurrentValue"),
     "",
-    "Önerilen düzeltme:",
+    "Öneri:",
     formValue("correctionProposed"),
     "",
     "Kaynak / kanıt:",
@@ -940,29 +1228,29 @@ function renderMetrics(targetId, records) {
   const target = document.getElementById(targetId);
   if (!target) return;
   const counts = countBy(records, (row) => row.item_kind);
-  const statuses = countBy(records, (row) => row.verification_status);
   const [minYear, maxYear] = getYearRange(records);
+  // The figures count activities (table rows); the number of records, where rows that
+  // repeat one text are one, is given beside them. Only rows an editor has flagged count
+  // as waiting for review: a date known to the month is not a fault.
   const cards = [
-    [contentText("metrics.total_records", "Toplam kayıt"), records.length.toLocaleString("tr-TR")],
-    [contentText("metrics.year_range", "Yıl aralığı"), minYear && maxYear ? `${minYear}-${maxYear}` : "-"],
-    [contentText("metrics.events", "Etkinlik"), (counts.event || 0).toLocaleString("tr-TR")],
-    [contentText("metrics.publications", "Yayın"), (counts.publication || 0).toLocaleString("tr-TR")],
-    [contentText("metrics.organizational", "Örgütsel iş"), (counts.organizational || 0).toLocaleString("tr-TR")],
-    [contentText("metrics.projects", "Proje"), (counts.project || 0).toLocaleString("tr-TR")],
-    [
-      contentText("metrics.review", "Gözden geçirme"),
-      ((statuses.needs_review || 0) + (statuses.uncertain_date || 0) + (statuses.uncertain_category || 0)).toLocaleString("tr-TR"),
-    ],
+    [contentText("metrics.activities", "Faaliyet"), formatCount(records.length)],
+    [contentText("metrics.records", "Kayıt"), formatCount(groupRows(records).length)],
+    [contentText("metrics.year_range", "Yıl aralığı"), minYear && maxYear ? `${minYear}–${maxYear}` : "–"],
+    [contentText("metrics.events", "Etkinlik"), formatCount(counts.event)],
+    [contentText("metrics.publications", "Yayın"), formatCount(counts.publication)],
+    [contentText("metrics.organizational", "Örgütsel iş"), formatCount(counts.organizational)],
+    [contentText("metrics.projects", "Proje"), formatCount(counts.project)],
+    [contentText("metrics.needs_review", "İnceleme bekleyen"), formatCount(records.filter((row) => row._review).length)],
   ];
   target.innerHTML = cards
-    .map(([label, value]) => `<div class="metric"><strong>${escapeHtml(value)}</strong><span>${escapeHtml(label)}</span></div>`)
+    .map(([label, value]) => `<div class="metric${/–/.test(value) ? " metric-range" : ""}"><strong>${escapeHtml(value)}</strong><span>${escapeHtml(label)}</span></div>`)
     .join("");
 }
 
 function setupFilterOptions(prefix, records) {
   fillSelect(`${prefix}Kind`, unique(records.map((row) => row.item_kind)), contentText("filters.all_kinds", "Tüm türler"), KIND_LABELS);
   fillSelect(`${prefix}Period`, unique(records.map((row) => row.period)), contentText("filters.all_periods", "Tüm dönemler"));
-  fillSelect(`${prefix}Status`, unique(records.map((row) => row.verification_status)), contentText("filters.all_statuses", "Tüm durumlar"), STATUS_LABELS);
+  fillStatusSelect(`${prefix}Status`, records);
   fillSelect(
     `${prefix}Code`,
     unique(records.map((row) => row.activity_code_base || row.activity_code)),
@@ -970,6 +1258,22 @@ function setupFilterOptions(prefix, records) {
     activityCodeLabels(records),
   );
   setYearRangeDefaults(prefix, records);
+}
+
+// "Durum" lists two things a record can be picked by: how exactly its date is known, and
+// whether it waits for an editor. Only what occurs in the data is offered.
+function fillStatusSelect(id, records) {
+  const select = document.getElementById(id);
+  if (!select) return;
+  const selected = select.value;
+  const precisions = PRECISION_ORDER.filter((key) => records.some((row) => row._precision === key));
+  const hasReview = records.some((row) => row._review);
+  select.innerHTML = `<option value="">${escapeHtml(contentText("filters.all_statuses", "Tüm durumlar"))}</option>
+    <optgroup label="${escapeAttr(contentText("filters.group.precision", "Tarih kesinliği"))}">${precisions
+      .map((key) => `<option value="${key}">${escapeHtml(PRECISION_LABELS[key])}</option>`)
+      .join("")}</optgroup>
+    ${hasReview ? `<optgroup label="${escapeAttr(contentText("filters.group.review", "İnceleme"))}"><option value="review">${escapeHtml(REVIEW_LABELS.needs_review)}</option></optgroup>` : ""}`;
+  if ([...select.options].some((option) => option.value === selected)) select.value = selected;
 }
 
 function setYearRangeDefaults(prefix, records) {
@@ -1024,29 +1328,35 @@ function renderTimeline() {
     .join("");
 }
 
+function archiveRows() {
+  return sortRecords(filterRecords("archive", allRecords), document.getElementById("archiveSort")?.value || "chronological");
+}
+
 function renderArchive() {
-  let filtered = filterRecords("archive", allRecords);
-  filtered = sortRecords(filtered, document.getElementById("archiveSort")?.value || "chronological");
-  const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const rows = archiveRows();
+  const entries = groupRows(rows);
+  const pageCount = Math.max(1, Math.ceil(entries.length / PAGE_SIZE));
   archivePage = Math.min(archivePage, pageCount);
   const start = (archivePage - 1) * PAGE_SIZE;
-  const visible = filtered.slice(start, start + PAGE_SIZE);
-  setText(
-    "archiveCount",
-    contentFormat(
-      "archive.result_count",
-      {
-        count: filtered.length.toLocaleString("tr-TR"),
-        start: (start + 1).toLocaleString("tr-TR"),
-        end: Math.min(start + PAGE_SIZE, filtered.length).toLocaleString("tr-TR"),
-      },
-      `${filtered.length.toLocaleString("tr-TR")} kayıt bulundu. ${start + 1}-${Math.min(start + PAGE_SIZE, filtered.length)} arası gösteriliyor.`,
-    ),
-  );
+  const visible = entries.slice(start, start + PAGE_SIZE);
+  setText("archiveCount", resultCountText(entries.length, rows.length, start));
+  const download = document.getElementById("archiveDownload");
+  if (download) download.disabled = !rows.length;
+  writeUrlState("archive");
   const target = document.getElementById("archiveResults");
   if (!target) return;
-  if (!filtered.length) {
-    target.innerHTML = `<div class="error">${escapeHtml(contentText("common.no_results", "Bu filtrelerle kayıt bulunamadı."))}</div>`;
+  if (!entries.length) {
+    // nothing found: say what can be done about it, and offer to start over
+    target.innerHTML = `<div class="empty-note">
+      <p>${escapeHtml(contentText("archive.empty.text", "Aramayı kısaltmayı ya da bir süzgeci kaldırmayı deneyin. Arama, yazdığınız sözcüklerin hepsini içeren kayıtları bulur."))}</p>
+      <button class="button secondary" type="button" data-clear-filters>${escapeHtml(contentText("archive.empty.clear", "Aramayı ve süzgeçleri temizle"))}</button>
+    </div>`;
+    target.querySelector("[data-clear-filters]")?.addEventListener("click", () => {
+      clearFilters("archive");
+      archivePage = 1;
+      renderArchive();
+      document.getElementById("archiveSearch")?.focus();
+    });
     renderPagination("archivePagination", 1, 1, () => {});
     return;
   }
@@ -1054,37 +1364,107 @@ function renderArchive() {
   renderPagination("archivePagination", archivePage, pageCount, (page) => {
     archivePage = page;
     renderArchive();
+    document.getElementById("archiveCount")?.scrollIntoView({ block: "start" });
   });
   attachCopyButtons();
 }
 
+// Back to the whole list: no search, no filter, the full span of years.
+function clearFilters(prefix) {
+  URL_FILTERS.forEach(([name]) => {
+    const element = document.getElementById(`${prefix}${name}`);
+    if (!element) return;
+    element.value = name === "YearFrom" ? element.min : name === "YearTo" ? element.max : "";
+  });
+}
+
+// "3.308 kayıt bulundu; 1–100 arası gösteriliyor. Bunlar tabloda 3.584 faaliyet satırıdır."
+function resultCountText(entryCount, rowCount, start) {
+  if (!entryCount) return contentText("archive.result_none", "Bu arama ve süzgeçlerle eşleşen kayıt yok.");
+  const values = {
+    count: formatCount(entryCount),
+    start: formatCount(start + 1),
+    end: formatCount(Math.min(start + PAGE_SIZE, entryCount)),
+    rows: formatCount(rowCount),
+  };
+  const found =
+    entryCount > PAGE_SIZE
+      ? contentFormat("archive.result_count", values, "{count} kayıt bulundu; {start}–{end} arası gösteriliyor.")
+      : contentFormat("archive.result_all", values, "{count} kayıt bulundu.");
+  return rowCount === entryCount ? found : `${found} ${contentFormat("archive.result_activities", values, "Bunlar tabloda {rows} faaliyet satırıdır.")}`;
+}
+
+// The current result as a file: one line for each table row (activity), so the figures can
+// be counted again. Semicolons and a byte order mark, which is what Excel opens unasked.
+function downloadArchiveCsv() {
+  const rows = archiveRows();
+  if (!rows.length) return;
+  const header = ["Kayıt no", "Tarih", "Başlangıç", "Bitiş", "Yıl", "Metin", "Tür", "Faaliyet kodu", "Faaliyet türü", "Faaliyet grubu", "Dönem", "Tarih kesinliği", "İnceleme", "Aynı metinli satır", "Adres"];
+  const lines = rows.map((row) => [
+    row.id,
+    row.date_display || row.year || "",
+    row.start_date || "",
+    row.end_date || "",
+    row.year || "",
+    row._text || row.title || "",
+    KIND_LABELS[row.item_kind] || row.item_kind || "",
+    row.activity_code || "",
+    row.activity_label || "",
+    row.activity_group || "",
+    row.period || "",
+    PRECISION_LABELS[row._precision] || "",
+    REVIEW_LABELS[row._review] || "",
+    rowsOfRecord(row).length,
+    itemUrl(row),
+  ]);
+  const csv = `\uFEFF${[header, ...lines].map((cells) => cells.map(csvCell).join(";")).join("\r\n")}\r\n`;
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+  link.download = `tarih-vakfi-kronoloji-${new Date().toISOString().slice(0, 10)}.csv`;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+}
+
+function csvCell(value) {
+  let text = String(value ?? "").replace(/\r?\n/g, " ");
+  // a cell that starts like a formula is kept as text by spreadsheet programs
+  if (/^[=+\-@]/.test(text)) text = `'${text}`;
+  return /[";]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
+}
+
+function itemUrl(row) {
+  return new URL(`item.html?id=${encodeURIComponent(row.id)}`, window.location.href).href;
+}
+
 function renderDashboard() {
   const filtered = filterRecords("dashboard", allRecords);
+  const entryCount = groupRows(filtered).length;
   renderMetrics("dashboardMetrics", filtered);
-  setText(
-    "dashboardCount",
-    contentFormat(
-      "dashboard.result_count",
-      { count: filtered.length.toLocaleString("tr-TR") },
-      `${filtered.length.toLocaleString("tr-TR")} kayıt seçili. Grafikler ve tablo aynı filtreleri kullanır.`,
-    ),
-  );
+  // the figures on this page count activities (table rows); records are given beside them
+  setText("dbHeroTotal", formatCount(filtered.length));
+  setText("dbHeroCount", formatCount(filtered.length));
+  setText("dbRecordCount", formatCount(entryCount));
   renderYearChart("dashboardYearChart", filtered);
   renderPeriodChart("dashboardPeriodChart", filtered);
   renderCategoryChart("dashboardCategoryChart", filtered);
   renderQualityChart("dashboardQualityChart", filtered);
   renderDashboardTable(filtered);
+  writeUrlState("dashboard");
 }
 
 function renderDashboardTable(records) {
-  const sorted = sortRecords(records);
-  const pageCount = Math.max(1, Math.ceil(sorted.length / PAGE_SIZE));
+  const entries = groupRows(sortRecords(records));
+  const pageCount = Math.max(1, Math.ceil(entries.length / PAGE_SIZE));
   dashboardPage = Math.min(dashboardPage, pageCount);
   const start = (dashboardPage - 1) * PAGE_SIZE;
-  const visible = sorted.slice(start, start + PAGE_SIZE);
+  const visible = entries.slice(start, start + PAGE_SIZE);
   const target = document.getElementById("dashboardTable");
   if (!target) return;
-  target.innerHTML = renderArchiveTable(visible);
+  target.innerHTML = entries.length
+    ? renderArchiveTable(visible)
+    : `<div class="error">${escapeHtml(contentText("common.no_results", "Bu filtrelerle kayıt bulunamadı."))}</div>`;
   renderPagination("dashboardPagination", dashboardPage, pageCount, (page) => {
     dashboardPage = page;
     renderDashboard();
@@ -1092,7 +1472,7 @@ function renderDashboardTable(records) {
 }
 
 function filterRecords(prefix, records) {
-  const search = normalize(document.getElementById(`${prefix}Search`)?.value || "");
+  const terms = searchTerms(document.getElementById(`${prefix}Search`)?.value || "");
   const kind = document.getElementById(`${prefix}Kind`)?.value || "";
   const period = document.getElementById(`${prefix}Period`)?.value || "";
   const status = document.getElementById(`${prefix}Status`)?.value || "";
@@ -1100,10 +1480,10 @@ function filterRecords(prefix, records) {
   const yearFrom = Number(document.getElementById(`${prefix}YearFrom`)?.value || "");
   const yearTo = Number(document.getElementById(`${prefix}YearTo`)?.value || "");
   return records.filter((row) => {
-    if (search && !row._search.includes(search)) return false;
+    if (terms.length && !terms.every((term) => row._search.includes(term))) return false;
     if (kind && row.item_kind !== kind) return false;
     if (period && row.period !== period) return false;
-    if (status && row.verification_status !== status) return false;
+    if (status === "review" ? !row._review : status && row._precision !== status) return false;
     if (activityCode && (row.activity_code_base || row.activity_code) !== activityCode) return false;
     if (yearFrom && (!row._year || row._year < yearFrom)) return false;
     if (yearTo && (!row._year || row._year > yearTo)) return false;
@@ -1130,34 +1510,89 @@ function dateSortValue(row) {
   return 99999999;
 }
 
+// The date as it is said on every page: "Yaklaşık" before a date that names no month.
+function dateText(row) {
+  const date = row.date_display || row.year || contentText("common.unspecified", "Belirtilmemiş");
+  return row._precision === "approx" && (row.date_display || row.year) ? `Yaklaşık ${date}` : String(date);
+}
+
+// A record's text, said once. Most records are one short sentence: that is the title and
+// there is nothing to add. A long text ends, as a rule, in a note in brackets; the front page
+// shows the part before it as the title and the note under it (raf-art.js: splitNote), and
+// so do these pages. Otherwise the title is the sheet's shortened one and the full text
+// follows it.
+// A record's text as it is shown: `title` is the whole text (the endpoint's own title field
+// stops at 140 characters, and showing that cut title above the full text said the opening
+// twice), `rest` the long bracketed note a text may close with, and `short` the title kept to
+// one line's worth for table rows, citations and the browser tab.
+function titleParts(row) {
+  const text = cleanRecordValue(row._text || row.description || row.title || row.raw_text || row.id).replace(/\s+/g, " ");
+  const split = window.TVKArt && typeof window.TVKArt.splitNote === "function" ? window.TVKArt.splitNote(text) : null;
+  const title = split && split[1] ? split[0] : text;
+  return { title, rest: split && split[1] ? split[1] : "", short: shortText(title, 140) };
+}
+
+// Cuts a long text at a word, never inside one.
+function shortText(value, max) {
+  const text = String(value || "");
+  if (text.length <= max) return text;
+  const cut = text.slice(0, max - 1);
+  const space = cut.lastIndexOf(" ");
+  return `${(space > max * 0.6 ? cut.slice(0, space) : cut).replace(/[\s,;:.\-–—(]+$/, "")}…`;
+}
+
+// Long texts are set in a smaller heading size instead of being cut.
+function lengthClass(text) {
+  const length = String(text || "").length;
+  return length > 280 ? "is-xlong" : length > 140 ? "is-long" : "";
+}
+
+function cardMeta(rows, withDate = true) {
+  const row = rows[0];
+  return `
+      <div class="item-meta">
+        ${withDate ? `<span class="badge">${escapeHtml(dateText(row))}</span>` : ""}
+        ${badge(row.item_kind, "kind")}
+        ${rows.length > 1 ? `<span class="badge badge-count">${escapeHtml(activityCountText(rows.length))}</span>` : activityBadge(row)}
+        <span class="badge">${escapeHtml(row.period || "")}</span>
+        ${reviewBadge(rows.find((item) => item._review) || row)}
+      </div>`;
+}
+
+function activityCountText(count) {
+  return contentFormat("record.activity_count", { count: formatCount(count) }, "{count} faaliyet");
+}
+
+// "Öteki faaliyetler / etkinlikler 120 · Konuşma / konferans / söyleşi 7 · Atölye / çalıştay / workshop 2"
+function breakdownText(rows, limit = 0) {
+  const parts = activityBreakdown(rows);
+  const shown = (limit ? parts.slice(0, limit) : parts).map(([label, count]) => `${label} ${formatCount(count)}`);
+  if (limit && parts.length > limit) shown.push("…");
+  return shown.join(" · ");
+}
+
 function renderItemCard(row) {
+  const { title, rest } = titleParts(row);
   return `
     <a class="item-card" href="item.html?id=${encodeURIComponent(row.id)}">
-      <div class="item-meta">
-        <span class="badge">${escapeHtml(row.date_display || row.year || "Tarih belirsiz")}</span>
-        ${badge(row.item_kind, "kind")}
-        ${badge(row.verification_status, "status")}
-        ${activityBadge(row)}
-        <span class="badge">${escapeHtml(row.period || "")}</span>
-      </div>
-      <p class="item-title">${escapeHtml(row.title || row.raw_text || row.id)}</p>
-      <p class="item-description">${escapeHtml(trimText(row.description || row.raw_text || "", 260))}</p>
+      ${cardMeta([row])}
+      <p class="item-title">${escapeHtml(title)}</p>
+      ${rest ? `<p class="item-description">${escapeHtml(trimText(rest, 260))}</p>` : ""}
     </a>
   `;
 }
 
-function renderItemCardWithActions(row) {
+// One record of the archive list: a table row, or the rows that repeat one text.
+function renderItemCardWithActions(entry) {
+  const rows = Array.isArray(entry) ? entry : [entry];
+  const row = rows[0];
+  const { title, rest } = titleParts(row);
   return `
     <article class="item-card">
-      <div class="item-meta">
-        <span class="badge">${escapeHtml(row.date_display || row.year || "Tarih belirsiz")}</span>
-        ${badge(row.item_kind, "kind")}
-        ${badge(row.verification_status, "status")}
-        ${activityBadge(row)}
-        <span class="badge">${escapeHtml(row.period || "")}</span>
-      </div>
-      <p class="item-title"><a href="item.html?id=${encodeURIComponent(row.id)}">${escapeHtml(row.title || row.raw_text || row.id)}</a></p>
-      <p class="item-description">${escapeHtml(trimText(row.description || row.raw_text || "", 320))}</p>
+      ${cardMeta(rows)}
+      <p class="item-title"><a href="item.html?id=${encodeURIComponent(row.id)}">${escapeHtml(title)}</a></p>
+      ${rest ? `<p class="item-description">${escapeHtml(trimText(rest, 320))}</p>` : ""}
+      ${rows.length > 1 ? `<p class="item-breakdown">${escapeHtml(breakdownText(rows))}</p>` : ""}
       <div class="hero-actions">
         <a class="button secondary" href="item.html?id=${encodeURIComponent(row.id)}">${escapeHtml(contentText("record.open", "Kaydı aç"))}</a>
         <button class="button ghost" type="button" data-copy="${escapeAttr(makeCitation(row))}">${escapeHtml(contentText("record.copy_citation", "Atıfı kopyala"))}</button>
@@ -1166,7 +1601,7 @@ function renderItemCardWithActions(row) {
   `;
 }
 
-function renderArchiveTable(rows) {
+function renderArchiveTable(entries) {
   return `
     <div class="table-wrap">
       <table>
@@ -1175,29 +1610,30 @@ function renderArchiveTable(rows) {
             <th>${escapeHtml(contentText("table.date", "Tarih"))}</th>
             <th>${escapeHtml(contentText("table.title", "Başlık"))}</th>
             <th>${escapeHtml(contentText("table.kind", "Tür"))}</th>
-            <th>${escapeHtml(contentText("table.activity_code", "Faaliyet kodu"))}</th>
-            <th>${escapeHtml(contentText("table.category", "Kategori"))}</th>
+            <th>${escapeHtml(contentText("table.activity", "Faaliyet"))}</th>
             <th>${escapeHtml(contentText("table.period", "Dönem"))}</th>
             <th>${escapeHtml(contentText("table.status", "Durum"))}</th>
-            <th>${escapeHtml(contentText("table.source", "Kaynak"))}</th>
+            <th>${escapeHtml(contentText("table.record_no", "Kayıt no"))}</th>
           </tr>
         </thead>
         <tbody>
-          ${rows
-            .map(
-              (row) => `
+          ${entries
+            .map((entry) => {
+              const rows = Array.isArray(entry) ? entry : [entry];
+              const row = rows[0];
+              const review = rows.find((item) => item._review);
+              return `
                 <tr>
-                  <td>${escapeHtml(row.date_display || row.year || "")}</td>
-                  <td><a href="item.html?id=${encodeURIComponent(row.id)}">${escapeHtml(row.title || row.id)}</a></td>
-                  <td>${escapeHtml(KIND_LABELS[row.item_kind] || row.item_kind)}</td>
-                  <td>${escapeHtml(activityText(row))}</td>
-                  <td>${escapeHtml(row.category || "")}</td>
-                  <td>${escapeHtml(row.period || "")}</td>
-                  <td>${escapeHtml(STATUS_LABELS[row.verification_status] || row.verification_status)}</td>
-                  <td>${escapeHtml(sourceAddress(row))}</td>
+                  <td>${escapeHtml(dateText(row))}</td>
+                  <td><a href="item.html?id=${encodeURIComponent(row.id)}">${escapeHtml(titleParts(row).short)}</a></td>
+                  <td class="nowrap">${escapeHtml(KIND_LABELS[row.item_kind] || row.item_kind)}</td>
+                  <td>${rows.length > 1 ? `${escapeHtml(activityCountText(rows.length))}<small>${escapeHtml(breakdownText(rows, 3))}</small>` : escapeHtml(activityText(row))}</td>
+                  <td class="nowrap">${escapeHtml(shortPeriodLabel(row.period))}</td>
+                  <td>${escapeHtml(PRECISION_LABELS[row._precision] || "")}${review ? `<small>${escapeHtml(REVIEW_LABELS[review._review])}</small>` : ""}</td>
+                  <td class="record-no">${escapeHtml(row.id)}</td>
                 </tr>
-              `,
-            )
+              `;
+            })
             .join("")}
         </tbody>
       </table>
@@ -1214,6 +1650,11 @@ function renderRecentRecords(targetId, rows) {
 function renderPagination(targetId, current, total, onChange) {
   const target = document.getElementById(targetId);
   if (!target) return;
+  if (total <= 1) {
+    // one page: nothing to turn
+    target.innerHTML = "";
+    return;
+  }
   target.innerHTML = `
     <button class="button ghost" type="button" data-page-prev ${current <= 1 ? "disabled" : ""}>${escapeHtml(contentText("pagination.previous", "Önceki"))}</button>
     <span>${current} / ${total}</span>
@@ -1239,10 +1680,12 @@ function renderYearChart(targetId, records) {
   target.innerHTML = stackedBarSvg(data, kinds, {
     height: isHomeChart ? 260 : 300,
     minWidth: isHomeChart ? 960 : 760,
+    // all the years side by side when there is room for them; narrower screens scroll
+    fitWidth: isHomeChart ? 0 : Math.floor(target.getBoundingClientRect().width),
     labelEvery: years.length > 18 ? 5 : 1,
     showValues: !isHomeChart,
     rotateLabels: false,
-    ariaLabel: "Yıllara göre kayıt sayısı grafiği",
+    ariaLabel: "Yıllara göre faaliyet sayısı grafiği",
   });
 }
 
@@ -1294,11 +1737,14 @@ function renderCategoryChart(targetId, records) {
 function renderQualityChart(targetId, records) {
   const target = document.getElementById(targetId);
   if (!target) return;
-  const counts = countBy(records, (row) => row.verification_status);
-  const data = Object.entries(counts)
-    .sort((a, b) => b[1] - a[1])
-    .map(([key, value]) => ({ label: STATUS_LABELS[key] || key, value, color: STATUS_COLORS[key] || "#7b7169" }));
+  // how exactly the dates are known; rows waiting for an editor are a separate, small count
+  const counts = countBy(records, (row) => row._precision);
+  const data = PRECISION_ORDER.filter((key) => counts[key]).map((key) => ({ label: PRECISION_LABELS[key], value: counts[key], color: PRECISION_COLORS[key] }));
   target.innerHTML = horizontalBarSvg(data, { height: 230 });
+  setText(
+    "dashboardReviewNote",
+    contentFormat("dashboard.chart.precision.review", { count: formatCount(records.filter((row) => row._review).length) }, "Editör incelemesi bekleyen: {count} faaliyet"),
+  );
 }
 
 function shortPeriodLabel(period) {
@@ -1328,7 +1774,7 @@ function activityChartLabel(row) {
     SEM_STK: "STK sempozyumu",
     YTT: "Yerel tarih toplantısı",
     STT: "Sözlü tarih toplantısı",
-    "ÖTT": "Diğer toplantılar",
+    "ÖTT": "Öteki toplantılar",
     YYA: "Yurt Yayınları",
     TVY: "Tarih Vakfı yayınları",
     ANS: "Ansiklopediler",
@@ -1353,9 +1799,9 @@ function activityChartLabel(row) {
     ANM: "Anma",
     KNS: "Konser",
     "SİN": "Sinema gösterimi",
-    "ÖTG": "Diğer gösteri / etkinlik",
+    "ÖTG": "Öteki gösteri / etkinlik",
     RAP: "Raporlar",
-    "ÖTF": "Diğer faaliyetler",
+    "ÖTF": "Öteki faaliyetler",
     YER: "Yerel tarih projesi",
     KUT: "Kurum tarihi projesi",
     KNT: "Kent tarihi projesi",
@@ -1363,13 +1809,15 @@ function activityChartLabel(row) {
     MZP: "Müze projesi",
     ARB: "Arşiv bağışı",
     "KİB": "Kitap bağışı",
-    "ÖTY": "Diğer yayınlar",
-    "ÖTP": "Diğer projeler",
-    "ÖTB": "Diğer BBM",
+    "ÖTY": "Öteki yayınlar",
+    "ÖTP": "Öteki projeler",
+    "ÖTB": "Öteki bağışlar",
   };
-  if (baseCode === "ÖTY" && row.activity_group === "Yayınlar") return "Diğer yayınlar";
-  if (baseCode === "ÖTY" && row.activity_group === "Toplantılar") return "Diğer toplantılar";
-  return compactLabels[fullCode] || row.activity_label || compactLabels[baseCode] || baseCode || "Kod belirtilmemiş";
+  if (baseCode === "ÖTY" && row.activity_group === "Yayınlar") return "Öteki yayınlar";
+  if (baseCode === "ÖTY" && row.activity_group === "Toplantılar") return "Öteki toplantılar";
+  // One name for one activity type. A row with a place suffix (KON_ANK) used to fall through
+  // to the sheet's longer label and was drawn as a second bar beside its own type.
+  return compactLabels[fullCode] || compactLabels[baseCode] || row.activity_label || baseCode || "Kod belirtilmemiş";
 }
 
 function codeKey(value) {
@@ -1481,14 +1929,19 @@ function stackedBarSvg(data, keys, options = {}) {
   const height = options.height || 280;
   const labels = options.labels || KIND_LABELS;
   const colors = options.colors || KIND_COLORS;
-  const width = Math.max(options.minWidth || 760, data.length * (options.stepWidth || 30) + 92);
+  const minWidth = options.minWidth || 760;
+  const fits = options.fitWidth >= minWidth;
+  const width = fits ? options.fitWidth : Math.max(minWidth, data.length * (options.stepWidth || 30) + 92);
   const chartTop = 24;
   const chartBottom = height - 46;
   const chartLeft = 56;
   const chartRight = width - 18;
   const chartHeight = chartBottom - chartTop;
-  const gap = options.gap == null ? 7 : options.gap;
-  const barWidth = Math.max(9, (chartRight - chartLeft) / data.length - gap);
+  const step = (chartRight - chartLeft) / data.length;
+  const gap = options.gap == null ? (step < 26 ? 5 : 7) : options.gap;
+  const barWidth = Math.max(9, step - gap);
+  // three figures side by side need about 26 units; below that the totals are set smaller
+  const valueStyle = step < 26 ? ' style="font-size:10px"' : "";
   const max = Math.max(...data.map((item) => keys.reduce((sum, key) => sum + (item.values[key] || 0), 0)), 1);
   const labelEvery = Math.max(1, Number(options.labelEvery || 1));
   const tickFractions = [0, 0.25, 0.5, 0.75, 1];
@@ -1530,13 +1983,13 @@ function stackedBarSvg(data, keys, options = {}) {
         : "";
       const value = options.showValues === false
         ? ""
-        : `<text class="bar-value" x="${x + barWidth / 2}" y="${Math.max(chartTop + 12, y - 5)}" text-anchor="middle">${total}</text>`;
+        : `<text class="bar-value"${valueStyle} x="${x + barWidth / 2}" y="${Math.max(12, y - 5)}" text-anchor="middle">${total}</text>`;
       return `${parts}${value}${label}`;
     })
     .join("");
   return `
     <div style="overflow-x:auto">
-      <svg class="chart" style="min-width:${width}px" viewBox="0 0 ${width} ${height}" role="img" aria-label="${escapeAttr(options.ariaLabel || "Kayıt sayısı grafiği")}">
+      <svg class="chart" style="${fits ? "width:100%" : `min-width:${width}px`}" viewBox="0 0 ${width} ${height}" role="img" aria-label="${escapeAttr(options.ariaLabel || "Kayıt sayısı grafiği")}">
         ${ticks}
         <line x1="${chartLeft}" y1="${chartBottom}" x2="${chartRight}" y2="${chartBottom}" stroke="#ded4c7" />
         <line x1="${chartLeft}" y1="${chartTop}" x2="${chartLeft}" y2="${chartBottom}" stroke="#ded4c7" />
@@ -1676,9 +2129,15 @@ function fillSelect(id, values, allLabel, labels = {}) {
 }
 
 function badge(value, type) {
-  const label = type === "kind" ? KIND_LABELS[value] || value : STATUS_LABELS[value] || value;
+  const label = type === "kind" ? KIND_LABELS[value] || value : value;
   const css = type === "kind" ? `kind-${value}` : `status-${value}`;
   return `<span class="badge ${css}">${escapeHtml(label || "")}</span>`;
+}
+
+// Only a record an editor has flagged carries a status badge: a date known to the month is
+// said by the date itself, and a loose one by the word "yaklaşık" before it.
+function reviewBadge(row) {
+  return row._review ? `<span class="badge status-review">${escapeHtml(REVIEW_LABELS[row._review])}</span>` : "";
 }
 
 function activityBadge(row) {
@@ -1690,16 +2149,8 @@ function activityBadge(row) {
 }
 
 function activityText(row) {
-  if (!row.activity_code) return "";
-  const label = row.activity_label ? ` - ${row.activity_label}` : "";
-  return `${row.activity_code}${label}`;
-}
-
-function activityStatusText(row) {
-  if (!row.activity_code_status) return "";
-  const status =
-    row.activity_code_status === "needs_review" ? contentText("activity.status.needs_review", "Elle kontrol edilmeli") : contentText("activity.status.mapped", "Eşlendi");
-  return row.activity_code_note ? `${status}. ${row.activity_code_note}` : status;
+  if (!row.activity_code) return row.activity_label || "";
+  return row.activity_label ? `${row.activity_label} (${row.activity_code})` : row.activity_code;
 }
 
 function activityCodeLabels(records) {
@@ -1722,12 +2173,13 @@ function sourceAddress(row) {
 
 function makeCitation(row) {
   const accessed = new Date().toLocaleDateString("tr-TR");
-  const title = row.title || row.raw_text || row.id;
+  const { short: title } = titleParts(row);
   const date = row.date_display || row.year || contentText("common.unspecified", "Belirtilmemiş");
   const kind = KIND_LABELS[row.item_kind] || row.item_kind || "";
   const source = sourceAddress(row);
   const url = new URL(`item.html?id=${encodeURIComponent(row.id)}`, window.location.href).href;
-  const fallback = `Tarih Vakfı Dijital Kronolojisi, "{title}", {date}, {kind}, kayıt {id}, kaynak: {source}, {url}, erişim tarihi {accessed}.`;
+  // The record number is permanent; the sheet cell is not (rows move), so it is not cited.
+  const fallback = `Tarih Vakfı Dijital Kronolojisi, "{title}", {date}, {kind}, kayıt no {id}, {url}, erişim tarihi {accessed}.`;
   const configured = contentText("citation.format", fallback);
   const template = /\{(title|date|kind|source|url)\}/.test(configured) ? configured : fallback;
   return formatTemplate(template, { id: row.id, title, date, kind, source, url, accessed });
@@ -1775,6 +2227,70 @@ function unique(values) {
 
 function normalize(value) {
   return String(value || "").toLocaleLowerCase("tr-TR").normalize("NFKD").replace(/\p{Diacritic}/gu, "");
+}
+
+// Search text: lower case, Turkish letters to their plain forms (ı and İ to i, ö to o…) and
+// curly quotes to straight ones, one character for one. The front page folds the same way
+// (raf-art.js), so a search finds the same records on both pages, typed with or without a
+// Turkish keyboard.
+function foldText(value) {
+  let out = "";
+  for (const char of String(value || "")) {
+    let lower = char.toLocaleLowerCase("tr");
+    if (lower.length !== 1) lower = lower[0] || "";
+    if (lower === "ı") out += "i";
+    else if (lower === "’" || lower === "‘") out += "'";
+    else if (lower === "“" || lower === "”") out += '"';
+    else out += lower.normalize("NFD")[0] || "";
+  }
+  return out;
+}
+
+// A search is its words, all of which must occur; words in quotes must occur together.
+function searchTerms(query) {
+  const terms = [];
+  foldText(query).replace(/"([^"]*)"?|(\S+)/g, (match, phrase, word) => {
+    const term = (phrase !== undefined ? phrase : word).trim().replace(/\s+/g, " ");
+    if (term) terms.push(term);
+    return "";
+  });
+  return terms;
+}
+
+// One line of the table can stand for several activities: the editors repeat it once for
+// each activity it sums up, each row with its own code (a line that says "129 etkinlik" is
+// 129 rows). Listed, those rows are one record; counted, they are 129 activities.
+function groupRows(rows) {
+  const groups = new Map();
+  rows.forEach((row) => {
+    const key = row._groupKey || row.id;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(row);
+  });
+  return [...groups.values()];
+}
+
+// Every row that shares this row's text and date, in the whole data set.
+function rowsOfRecord(row) {
+  if (!groupIndex) {
+    groupIndex = new Map();
+    allRecords.forEach((item) => {
+      const key = item._groupKey || item.id;
+      if (!groupIndex.has(key)) groupIndex.set(key, []);
+      groupIndex.get(key).push(item);
+    });
+  }
+  return groupIndex.get(row._groupKey || row.id) || [row];
+}
+
+// "Öteki faaliyetler / etkinlikler 120, Konuşma / konferans / söyleşi 7, …"
+function activityBreakdown(rows) {
+  const counts = countBy(rows, (row) => row.activity_label || activityChartLabel(row));
+  return Object.entries(counts).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "tr"));
+}
+
+function formatCount(value) {
+  return Number(value || 0).toLocaleString("tr-TR");
 }
 
 function trimText(value, max) {

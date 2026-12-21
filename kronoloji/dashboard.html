@@ -5,7 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Görsel Özet | Tarih Vakfı Dijital Kronolojisi</title>
 <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
-  <meta name="description" content="Tarih Vakfı'nın 35 yıllık faaliyetlerinin görsel analizi — dönem, kategori, yıllık ritim ve veri kalitesi.">
+  <meta name="description" content="Tarih Vakfı kronolojisindeki faaliyetlerin yıllara, dönemlere ve türlere dağılımı; grafikler ve sayılar.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Tarih Vakfı Dijital Kronolojisi">
+<meta property="og:locale" content="tr_TR">
+<meta property="og:title" content="Görsel Özet | Tarih Vakfı Dijital Kronolojisi">
+<meta property="og:description" content="Tarih Vakfı kronolojisindeki faaliyetlerin yıllara, dönemlere ve türlere dağılımı; grafikler ve sayılar.">
+<meta property="og:image" content="https://tarihvakfi.github.io/kronoloji/assets/img/onizleme.png">
+<meta name="twitter:card" content="summary_large_image">
   <link rel="stylesheet" href="assets/css/style.css">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -109,7 +116,7 @@
 <div class="wrap">
   <header class="top">
     <a class="raf-brand" href="index.html" aria-label="Tarih Vakfı Dijital Kronolojisi ana sayfa"><span class="logo" role="img" aria-label="Tarih Vakfı"></span><span>Dijital Kronoloji, 1991–2026</span></a>
-    <nav class="site-nav" aria-label="Ana gezinme"><a href="index.html" data-content="nav.timeline">Kronoloji</a><a href="archive.html" data-content="nav.archive">Arşiv</a><a href="dashboard.html" data-content="nav.dashboard" aria-current="page">Görsel Özet</a></nav>
+    <nav class="site-nav" aria-label="Ana gezinme"><a href="index.html" data-content="nav.timeline">Kronoloji</a><a href="archive.html" data-content="nav.archive">Arşiv</a><a href="dashboard.html" data-content="nav.dashboard" aria-current="page">Görsel Özet</a><a href="about.html" data-content="nav.about">Hakkında</a></nav>
   </header>
 </div>
 
@@ -123,7 +130,7 @@
       </div>
       <div class="db-hero-num">
         <strong id="dbHeroTotal">—</strong>
-        <span data-content="dashboard.summary.eyebrow">Seçili veri</span>
+        <span data-content="dashboard.hero.unit">faaliyet</span>
       </div>
     </div>
   </div>
@@ -170,27 +177,22 @@
       </label>
     </div>
 
-    <!-- Result count (site.js target + visible display) -->
-    <p id="dashboardCount" style="display:none"></p>
-    <div class="result-note" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
-      <span class="db-filter-count">
-        <strong id="dbHeroCount">—</strong> kayıt · filtre uygulandı
-      </span>
-      <a href="archive.html" class="button ghost" style="font-size:13px;padding:8px 18px;" data-content="dashboard.footer.link">Arşivde ara</a>
+    <!-- Result count: the page counts activities (table rows); records are given beside them -->
+    <div class="result-note db-count-line">
+      <p class="db-filter-count" role="status">
+        <strong id="dbHeroCount">—</strong> <span data-content="dashboard.count.activities">faaliyet</span>,
+        <strong id="dbRecordCount">—</strong> <span data-content="dashboard.count.records">kayıt</span>
+      </p>
+      <p class="db-unit-note"><span data-content="dashboard.unit_note">Bu sayfadaki sayılar faaliyet sayısıdır. Birkaç etkinliği tek metinde özetleyen bir kayıt, tabloda etkinlik sayısı kadar satırdır ve o kadar sayılır.</span> <a href="about.html#kayit-faaliyet" data-content="dashboard.unit_link">Kayıt ve faaliyet farkı</a></p>
+      <a href="archive.html" class="button ghost" data-archive-link data-content="dashboard.footer.link">Arşivde ara</a>
     </div>
 
     <!-- ── Panel 1: Year chart ── -->
     <div class="db-panel section" style="margin-top:16px;">
       <div class="db-panel-head">
         <div>
-          <strong data-content="dashboard.chart.year.title">Yıllara göre kayıt yoğunluğu</strong>
-          <p data-content="dashboard.chart.year.text">Bu grafik her yılın toplam kayıt hacmini ve tür dağılımını gösterir.</p>
-        </div>
-        <div class="db-legend">
-          <span class="db-legend-item"><span class="db-legend-dot" style="background:#4d6475"></span>Etkinlik</span>
-          <span class="db-legend-item"><span class="db-legend-dot" style="background:#8a2f2f"></span>Yayın</span>
-          <span class="db-legend-item"><span class="db-legend-dot" style="background:#626b45"></span>Örgütsel</span>
-          <span class="db-legend-item"><span class="db-legend-dot" style="background:#6f5f8f"></span>Proje</span>
+          <strong data-content="dashboard.chart.year.title">Yıllara göre faaliyet sayısı</strong>
+          <p data-content="dashboard.chart.year.text">Her yılın faaliyet sayısını ve türlere dağılımını gösterir.</p>
         </div>
       </div>
       <div class="db-panel-body">
@@ -206,12 +208,7 @@
         <div class="db-panel-head">
           <div>
             <strong data-content="dashboard.chart.period.title">Dönemlere göre faaliyet alanları</strong>
-            <p data-content="dashboard.chart.period.text">Toplantılar, yayınlar, projeler, BBM ve diğer etkinliklerin dönemler arasında nasıl değiştiğini karşılaştırır.</p>
-          </div>
-          <div class="db-legend">
-            <span class="db-legend-item"><span class="db-legend-dot" style="background:#4d6475"></span>Toplantılar</span>
-            <span class="db-legend-item"><span class="db-legend-dot" style="background:#8a2f2f"></span>Yayınlar</span>
-            <span class="db-legend-item"><span class="db-legend-dot" style="background:#a26f26"></span>Etkinlikler</span>
+            <p data-content="dashboard.chart.period.text">Toplantıların, yayınların, etkinliklerin, projelerin ve Bilgi-Belge Merkezi (BBM) çalışmalarının yönetim dönemlerine dağılımı.</p>
           </div>
         </div>
         <div class="db-panel-body">
@@ -223,19 +220,14 @@
       <div class="db-panel">
         <div class="db-panel-head">
           <div>
-            <strong data-content="dashboard.chart.quality.title">Veri kalitesi</strong>
-            <p data-content="dashboard.chart.quality.text">Belirsiz tarih, kategori ve gözden geçirme gerektiren kayıtların görünür kalmasını sağlar.</p>
-          </div>
-          <div class="db-legend">
-            <span class="db-legend-item"><span class="db-legend-dot" style="background:#4f7b5b"></span>Doğrulanmış</span>
-            <span class="db-legend-item"><span class="db-legend-dot" style="background:#a26f26"></span>İnceleme</span>
-            <span class="db-legend-item"><span class="db-legend-dot" style="background:#b56a5e"></span>Tarih belirsiz</span>
+            <strong data-content="dashboard.chart.precision.title">Tarih kesinliği</strong>
+            <p data-content="dashboard.chart.precision.text">Faaliyetlerin tarihi ne kadar kesin biliniyor: günüyle mi, ay ve yılıyla mı, yoksa yaklaşık olarak mı.</p>
           </div>
         </div>
         <div class="db-panel-body">
           <div id="dashboardQualityChart" class="loading">Veri yükleniyor…</div>
         </div>
-        <div class="db-panel-foot" data-content="dashboard.chart.quality.subtitle">Yayın öncesi kontrol</div>
+        <div class="db-panel-foot" id="dashboardReviewNote"></div>
       </div>
 
     </div>
@@ -252,7 +244,7 @@
           <span class="db-legend-item"><span class="db-legend-dot" style="background:#8a2f2f"></span>Yayınlar</span>
           <span class="db-legend-item"><span class="db-legend-dot" style="background:#a26f26"></span>Etkinlikler</span>
           <span class="db-legend-item"><span class="db-legend-dot" style="background:#626b45"></span>Projeler</span>
-          <span class="db-legend-item"><span class="db-legend-dot" style="background:#7b7169"></span>BBM</span>
+          <span class="db-legend-item"><span class="db-legend-dot" style="background:#7b7169"></span>Bilgi-Belge Merkezi</span>
         </div>
       </div>
       <div class="db-panel-body">
@@ -266,9 +258,9 @@
       <div class="db-panel-head">
         <div>
           <strong data-content="dashboard.selected.title">Seçili Kayıtlar</strong>
-          <p data-content="dashboard.selected.text">Dashboard filtreleriyle eşleşen kayıtlar burada tablo olarak listelenir.</p>
+          <p data-content="dashboard.selected.text">Süzgeçlerle eşleşen kayıtlar burada listelenir.</p>
         </div>
-        <a href="archive.html" class="button secondary" style="font-size:13px;padding:8px 18px;white-space:nowrap;">
+        <a href="archive.html" class="button secondary" data-archive-link style="font-size:13px;padding:8px 18px;white-space:nowrap;">
           <span data-content="dashboard.footer.link">Arşivde ara</span>
         </a>
       </div>
@@ -284,8 +276,9 @@
 
   <footer class="footer">
     <div class="footer-inner">
-      <span data-content="dashboard.footer.note">Dashboard özetler; ayrıntı ve atıf için arşiv kayıtları temel alınmalıdır.</span>
+      <span data-content="dashboard.footer.note">Görsel Özet toplu bakış içindir; ayrıntı ve atıf için kayıt sayfalarına bakın.</span>
       <a href="archive.html" data-content="dashboard.footer.link">Arşivde ara</a>
+      <a href="about.html" data-content="footer.about">Kronoloji hakkında</a>
       <span class="design-credit">Tasarım: Arif Solmaz</span>
     </div>
   </footer>
@@ -295,29 +288,6 @@
   <script src="assets/js/site.js"></script>
 <script src="assets/js/raf-art.js"></script>
 <script src="assets/js/raf-enhance.js"></script>
-  <script>
-  /* Mirror dashboardCount → hero numbers */
-  (function () {
-    function sync() {
-      const el = document.getElementById('dashboardCount');
-      if (!el) return;
-      const m = el.textContent.match(/[\d.]+(?:[.,]\d+)*/);
-      if (!m) return;
-      const n = m[0];
-      const a = document.getElementById('dbHeroCount');
-      const b = document.getElementById('dbHeroTotal');
-      if (a) a.textContent = n;
-      if (b) b.textContent = n;
-    }
-    const obs = new MutationObserver(sync);
-    document.addEventListener('DOMContentLoaded', function () {
-      const el = document.getElementById('dashboardCount');
-      if (el) obs.observe(el, { childList:true, subtree:true, characterData:true });
-    });
-  })();
-  </script>
-
-
   <script>
   /* ── Post-render chart fixes ────────────────────────────────
      Runs after site.js renders SVG charts. Fixes:

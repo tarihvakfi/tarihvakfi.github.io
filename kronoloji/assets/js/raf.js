@@ -1,5 +1,5 @@
 /* Kronoloji, the site's front page (index.html). Shared pieces come from raf-art.js. */
-const {KINDS, KL, ST, STL, ASK, CONTRIB, itemUrl, MONTHS, SERIES, FAMS, ERAS, eraOf, catFam, kindFam, foldChar, fold, esc, fmt, STOP, fixLabel, CODE_FAM, IMG_DIR, clean, publicCategory, isSecret, splitNote, dateLabel, imagePath, normalizeRow, finishRecord, prepareRecords, FAMW, signature, hsh, unq, NOUNY, isName, MON, COVERS, POSTERS, artType, parseBook, parseMag, parseTalk, dayMon, SLIP, slip, artHTML, objHTML} = window.TVKArt;
+const {KINDS, KL, ST, STL, PREC, REVIEW, ASK, askOf, searchTerms, matchTerms, CONTRIB, itemUrl, MONTHS, SERIES, FAMS, ERAS, eraOf, catFam, kindFam, foldChar, fold, esc, fmt, STOP, fixLabel, CODE_FAM, IMG_DIR, clean, publicCategory, isSecret, splitNote, dateLabel, imagePath, normalizeRow, finishRecord, prepareRecords, FAMW, signature, hsh, unq, NOUNY, isName, MON, COVERS, POSTERS, artType, parseBook, parseMag, parseTalk, dayMon, SLIP, slip, artHTML, objHTML} = window.TVKArt;
 /* ---------- data: the same sources the rest of the site uses ---------- */
 let recs = [], byId = new Map(), years = [], totalBy = {}, MAX = 1, sigCache = {};
 function setRecords(list){
@@ -80,10 +80,14 @@ function showTip(y){
 /* year view */
 const yv = document.getElementById('yv');
 function hl(r){
-  const t = r.title; if (!state.q) return esc(t);
-  const q = fold(state.q); let out = '', i = 0, j;
-  while ((j = r.ft.indexOf(q, i)) !== -1) { out += esc(t.slice(i, j)) + '<mark>' + esc(t.slice(j, j + q.length)) + '</mark>'; i = j + q.length; }
-  return out + esc(t.slice(i));
+  const t = r.title, terms = searchTerms(state.q); if (!terms.length) return esc(t);
+  /* every place one of the search words occurs, joined where they touch */
+  const spans = [];
+  terms.forEach(q => { let i = 0, j; while ((j = r.ft.indexOf(q, i)) !== -1) { spans.push([j, j + q.length]); i = j + q.length; } });
+  spans.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  let out = '', at = 0;
+  spans.forEach(([a, b]) => { if (b <= at) return; a = Math.max(a, at); out += esc(t.slice(at, a)) + '<mark>' + esc(t.slice(a, b)) + '</mark>'; at = b; });
+  return out + esc(t.slice(at));
 }
 const byDate = (a, b) => (a.iso || '9').localeCompare(b.iso || '9');
 function recHTML(r, showCat){
@@ -135,11 +139,20 @@ addEventListener('keydown', e => {
 
 /* apply filters */
 function apply(){
-  const q = fold(state.q.trim());
-  view = recs.filter(r => (!state.kinds.size || state.kinds.has(r.kind)) && (!q || r.hay.includes(q)));
+  const terms = searchTerms(state.q);
+  view = recs.filter(r => (!state.kinds.size || state.kinds.has(r.kind)) && matchTerms(r.hay, terms));
   cur = counts(view);
   if (view.length && !cur[state.year]) { const best = Object.entries(cur).sort((a,b)=>b[1].all-a[1].all)[0][0]; state.year = +best; }
-  paintRiver(); renderYear(); showTip(null);
+  paintRiver(); renderYear(); showTip(null); writeParams();
+}
+/* the search and the chosen types are kept in the address, so a search can be shared or bookmarked */
+function writeParams(){
+  const p = new URLSearchParams(location.search);
+  ['q', 'kind', 'year', 'yil', 'period'].forEach(k => p.delete(k));
+  if (state.q) p.set('q', state.q);
+  if (state.kinds.size) p.set('kind', [...state.kinds].join(','));
+  const qs = p.toString();
+  try { history.replaceState(null, '', location.pathname + (qs ? '?' + qs : '') + location.hash); } catch(e) {}
 }
 let tmr; document.getElementById('q').addEventListener('input', e => { clearTimeout(tmr); tmr = setTimeout(() => { state.q = e.target.value.trim(); apply(); }, 160); });
 function clearAll(){ state.q=''; state.kinds.clear(); document.getElementById('q').value=''; chips.querySelectorAll('.chip').forEach(c=>c.setAttribute('aria-pressed','false')); apply(); }
@@ -173,10 +186,10 @@ function openRec(id, push = true){
   body.innerHTML = `<div class="dl-top"><span class="kind"><i class="dot k-${r.kind}"></i>${KL[r.kind]}${r.cats.length ? ', ' + esc(r.cats.join(', ')) : ''}</span><button class="x" type="button" aria-label="Kapat" data-close>×</button></div>
     <figure class="dl-art">${artHTML(r)}<figcaption>${r.img ? (r.credit ? 'Görsel: ' + esc(r.credit) : 'Özgün görsel') : 'Bu çizim yalnızca kayıttaki bilgilerle hazırlandı; özgün görsel eklendiğinde yerini alacak.'}${r.slip ? ' Sarı not, kayıtta henüz kesinleşmemiş bir bilgiye işaret ediyor.' : ''}</figcaption></figure>
     <p class="when">${r.approx ? 'Yaklaşık ' : ''}${esc(r.label)}</p>
-    <h3 id="dlgT">${esc(r.title)}</h3>
+    <h3 id="dlgT"${r.title.length > 280 ? ' class="is-xlong"' : r.title.length > 140 ? ' class="is-long"' : ''}>${esc(r.title)}</h3>
     ${r.note ? `<p class="note">${esc(r.note)}</p>` : ''}
-    <dl class="facts"><dt>Yıl</dt><dd>${r.year}</dd><dt>Kaynak durumu</dt><dd>${STL[r.status]}</dd><dt>Kayıt no</dt><dd>${r.id}</dd></dl>
-    ${r.status !== 'verified' ? `<div class="ask">${ASK[r.status] || ASK.other} <a href="${CONTRIB}?id=${encodeURIComponent(r.id)}&title=${encodeURIComponent(r.title)}">Düzeltme önerin</a>. Kronoloji, hatırlayanlarla birlikte tamamlanıyor.</div>` : ''}
+    <dl class="facts"><dt>Yıl</dt><dd>${r.year}</dd><dt>Tarih kesinliği</dt><dd>${PREC[r.prec]}</dd>${r.review ? `<dt>İnceleme</dt><dd>${REVIEW[r.status]}</dd>` : ''}${r.n > 1 ? `<dt>Faaliyet</dt><dd>${fmt(r.n)} faaliyet. Tabloda her biri ayrı satırdır; bu kayıt hepsini tek metinde özetler.</dd>` : ''}<dt>Kayıt no</dt><dd>${r.id}</dd></dl>
+    ${askOf(r) ? `<div class="ask">${askOf(r)} <a href="${CONTRIB}?id=${encodeURIComponent(r.id)}&title=${encodeURIComponent(r.title)}">Düzeltme önerin</a>. Kronoloji, hatırlayanlarla birlikte tamamlanıyor.</div>` : ''}
     <div class="acts"><a class="primary" href="${itemUrl(r)}">Kayıt sayfası</a><button type="button" data-copy>Bağlantıyı kopyala</button><button type="button" data-year="${r.year}">${r.year} yılına git</button></div>
     ${rel.length ? `<div class="rel"><h4>Bununla bağlantılı kayıtlar</h4><ul>${rel.map(x => `<li><button type="button" data-id="${x.id}"><span class="yy">${x.year}</span><span class="tt">${esc(x.title)}</span></button></li>`).join('')}</ul></div>` : ''}`;
   if (!dlg.open) dlg.showModal();
@@ -256,7 +269,7 @@ function applyContent(content){
 function readParams(){
   const p = new URLSearchParams(location.search);
   if (p.get('q')) { state.q = p.get('q'); document.getElementById('q').value = state.q; }
-  const k = p.get('kind'); if (k && KINDS.includes(k)) state.kinds.add(k);
+  (p.get('kind') || '').split(',').forEach(k => { if (KINDS.includes(k)) state.kinds.add(k); });
   const y = parseInt(p.get('year') || p.get('yil'), 10); if (y) state.year = y;
   const per = (p.get('period') || '').match(/^([1-7])/); if (per && !y) state.year = ERAS[+per[1] - 1][2];
 }

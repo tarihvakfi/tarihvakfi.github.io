@@ -4,6 +4,14 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <title>Düzeltme Öner | Tarih Vakfı Dijital Kronolojisi</title>
+<meta name="description" content="Tarih Vakfı Dijital Kronolojisi’ndeki bir kayıt için düzeltme, ekleme ya da çıkarma önerin; eksik kalmış bir kaydı bildirin.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Tarih Vakfı Dijital Kronolojisi">
+<meta property="og:locale" content="tr_TR">
+<meta property="og:title" content="Düzeltme Öner | Tarih Vakfı Dijital Kronolojisi">
+<meta property="og:description" content="Tarih Vakfı Dijital Kronolojisi’ndeki bir kayıt için düzeltme, ekleme ya da çıkarma önerin; eksik kalmış bir kaydı bildirin.">
+<meta property="og:image" content="https://tarihvakfi.github.io/kronoloji/assets/img/onizleme.png">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
     <link rel="stylesheet" href="assets/css/style.css">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -19,7 +27,7 @@
 <div class="wrap">
   <header class="top">
     <a class="raf-brand" href="index.html" aria-label="Tarih Vakfı Dijital Kronolojisi ana sayfa"><span class="logo" role="img" aria-label="Tarih Vakfı"></span><span>Dijital Kronoloji, 1991–2026</span></a>
-    <nav class="site-nav" aria-label="Ana gezinme"><a href="index.html" data-content="nav.timeline">Kronoloji</a><a href="archive.html" data-content="nav.archive">Arşiv</a><a href="dashboard.html" data-content="nav.dashboard">Görsel Özet</a></nav>
+    <nav class="site-nav" aria-label="Ana gezinme"><a href="index.html" data-content="nav.timeline">Kronoloji</a><a href="archive.html" data-content="nav.archive">Arşiv</a><a href="dashboard.html" data-content="nav.dashboard">Görsel Özet</a><a href="about.html" data-content="nav.about">Hakkında</a></nav>
   </header>
 </div>
 
@@ -27,7 +35,7 @@
       <section class="section contribute-hero">
         <p class="eyebrow" data-content="contribute.hero.eyebrow">Katkı ve düzeltme</p>
         <h1 data-content="contribute.hero.title">Düzeltme Öner</h1>
-        <p class="lead" data-content="contribute.hero.lead">Kronoloji çalışma sürümüdür. Tarih, kategori, açıklama veya kaynak bilgisi için düzeltme önerileri kayıt ID'siyle birlikte toplanmalıdır.</p>
+        <p class="lead" data-content="contribute.hero.lead">Kronoloji süren bir çalışmadır. Gördüğünüz bir kayıtla ilgili düzeltme, ekleme ya da çıkarma önerinizi, eksik kalmış bir etkinliği, yayını ya da projeyi buradan iletebilirsiniz.</p>
       </section>
 
       <div class="contribute-layout">
@@ -39,7 +47,7 @@
 
             <div class="form-head">
               <h2 id="correctionFormTitle" data-content="contribute.embedded_form.title">Tarih Vakfı Dijital Kronolojisi Düzeltme Önerisi</h2>
-              <p data-content="contribute.embedded_form.text">Lütfen mümkünse kayıt ID'sini ve öneriyi destekleyen kaynak/kanıtı ekleyin.</p>
+              <p data-content="contribute.embedded_form.text">Mümkünse kayıt numarasını ve önerinizi destekleyen kaynağı ekleyin.</p>
               <p class="form-key"><b class="req">*</b> işaretli alanlar zorunludur.</p>
               <span class="form-endpoint-status" id="correctionEndpointStatus">Gönderim hazırlanıyor</span>
             </div>
@@ -49,12 +57,13 @@
 
             <div class="correction-grid">
               <label class="field-full field-id">
-                <span>Kayıt ID <b class="req" aria-hidden="true">*</b></span>
-                <input id="correctionRecordId" name="record_id" type="text" required placeholder="Örn. TV00021 veya tvk-01-0024-eve" autocomplete="off">
+                <span>Kayıt no <b class="req" aria-hidden="true">*</b></span>
+                <input id="correctionRecordId" name="record_id" type="text" required placeholder="Örn. tvk-01-0024-eve" autocomplete="off" aria-describedby="correctionRecordHint">
+                <small class="field-hint" id="correctionRecordHint">Kayıt sayfasında ve Arşiv’in tablo görünümünde yazar. Eksik bir kayıt öneriyorsanız aşağıda “Eksik kayıt”ı seçin; bu kutu boş kalabilir.</small>
               </label>
 
               <fieldset class="field-full correction-topics">
-                <legend>Düzeltme konusu <b class="req" aria-hidden="true">*</b><span class="sr"> (zorunlu, en az birini seçin)</span></legend>
+                <legend>Öneri konusu <b class="req" aria-hidden="true">*</b><span class="sr"> (zorunlu, en az birini seçin)</span></legend>
                 <div class="topic-list">
                   <label><input type="checkbox" name="topics" value="Tarih"> Tarih</label>
                   <label><input type="checkbox" name="topics" value="Başlık"> Başlık</label>
@@ -62,6 +71,8 @@
                   <label><input type="checkbox" name="topics" value="Kategori / tür"> Kategori / tür</label>
                   <label><input type="checkbox" name="topics" value="Faaliyet kodu"> Faaliyet kodu</label>
                   <label><input type="checkbox" name="topics" value="Kaynak"> Kaynak</label>
+                  <label><input type="checkbox" name="topics" value="Yeni kayıt önerisi" data-new-record> Eksik kayıt (ekleme)</label>
+                  <label><input type="checkbox" name="topics" value="Kaydın çıkarılması"> Kaydın çıkarılması</label>
                   <label><input type="checkbox" name="topics" value="Başka"> Başka</label>
                 </div>
               </fieldset>
@@ -72,8 +83,8 @@
               </label>
 
               <label class="field-full">
-                <span>Önerilen düzeltme <b class="req" aria-hidden="true">*</b></span>
-                <textarea id="correctionProposed" name="proposed_correction" rows="5" required placeholder="Bilginin nasıl görünmesini öneriyorsunuz?"></textarea>
+                <span>Öneriniz <b class="req" aria-hidden="true">*</b></span>
+                <textarea id="correctionProposed" name="proposed_correction" rows="5" required placeholder="Bilgi nasıl görünmeli? Eksik bir kayıt için tarihini ve ne olduğunu yazın."></textarea>
               </label>
 
               <label class="field-full">
@@ -100,7 +111,8 @@
 
               <label class="field-full">
                 <span>Not</span>
-                <textarea id="correctionNote" name="note" rows="3" placeholder="Ek açıklama, bağlam veya takip notu"></textarea>
+                <textarea id="correctionNote" name="note" rows="3" placeholder="Ek açıklama, bağlam veya takip notu" aria-describedby="correctionCreditHint"></textarea>
+                <small class="field-hint" id="correctionCreditHint">Adınızın “düzelten” ya da “katkıda bulunan” olarak paylaşılmasını istiyorsanız adınızı yazıp burada belirtin.</small>
               </label>
             </div>
 
@@ -121,7 +133,7 @@
         <aside class="contribute-aside" aria-label="Form hakkında">
           <article class="aside-block">
             <h2 data-content="contribute.form.title">Öneri Formu</h2>
-            <p data-content="contribute.form.text">Form doğrudan bu sayfadan gönderilir. Tekil kayıt sayfasından gelirseniz kayıt ID'si ve başlık otomatik doldurulur.</p>
+            <p data-content="contribute.form.text">Form doğrudan bu sayfadan gönderilir. Bir kayıt sayfasından gelirseniz kayıt no ve başlık kendiliğinden dolar.</p>
             <p class="mini-note" data-content="contribute.form.note">Gönderimler kronoloji çalışma dosyasında “Düzeltme Önerileri” sekmesine düşer.</p>
           </article>
           <article class="aside-block">
@@ -138,7 +150,8 @@
 
     <footer class="footer">
       <div class="footer-inner">
-        <a href="archive.html" data-content="contribute.footer.archive">Kayıt ID bulmak için arşive dön</a>
+        <a href="archive.html" data-content="contribute.footer.archive">Kayıt numarasını bulmak için Arşiv’e dönün</a>
+        <a href="about.html" data-content="footer.about">Kronoloji hakkında</a>
         <span class="design-credit">Tasarım: Arif Solmaz</span>
       </div>
     </footer>
