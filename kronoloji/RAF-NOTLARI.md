@@ -80,7 +80,8 @@ Yayına çıkmadan önce sayfada şu temizlik yapılır (kaynak tablo değişmez
 - Yılı olmayan tarihlere ("23 Şubat") yıl eklenir.
 - Tarihi henüz kesinleşmemiş kayıtlarda "yaklaşık" yalnızca tarihte ay adı yoksa yazılır
   ("yaklaşık 2006"). Ay ve yıl varsa ("Ocak 2006", "Şubat–Mart 1991") tarih olduğu gibi
-  gösterilir. Sarı "tarihi?" notu ve kaynak durumu bundan etkilenmez.
+  gösterilir; bu kayıtlara sarı "tarihi?" notu da çizilmez. Kaynak durumu ("Tarihi henüz
+  kesinleşmedi") ve kayıt penceresindeki tam tarih sorusu aynı kalır.
 - Kategori alanındaki editör notları ve kısa iç kodlar (`osm4`, `kit 100` vb.)
   ve `D_` öneki herkese açık sayfada gösterilmez.
 - Yalnızca "[Gizli bilgi içeriyor]" olan kayıtlar gösterilmez.

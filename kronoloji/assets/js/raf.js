@@ -171,7 +171,7 @@ function openRec(id, push = true){
   const r = byId.get(id); if (!r) return;
   const rel = related(r);
   body.innerHTML = `<div class="dl-top"><span class="kind"><i class="dot k-${r.kind}"></i>${KL[r.kind]}${r.cats.length ? ', ' + esc(r.cats.join(', ')) : ''}</span><button class="x" type="button" aria-label="Kapat" data-close>×</button></div>
-    <figure class="dl-art">${artHTML(r)}<figcaption>${r.img ? (r.credit ? 'Görsel: ' + esc(r.credit) : 'Özgün görsel') : 'Bu çizim yalnızca kayıttaki bilgilerle hazırlandı; özgün görsel eklendiğinde yerini alacak.'}${SLIP[r.status] ? ' Sarı not, kayıtta henüz kesinleşmemiş bir bilgiye işaret ediyor.' : ''}</figcaption></figure>
+    <figure class="dl-art">${artHTML(r)}<figcaption>${r.img ? (r.credit ? 'Görsel: ' + esc(r.credit) : 'Özgün görsel') : 'Bu çizim yalnızca kayıttaki bilgilerle hazırlandı; özgün görsel eklendiğinde yerini alacak.'}${r.slip ? ' Sarı not, kayıtta henüz kesinleşmemiş bir bilgiye işaret ediyor.' : ''}</figcaption></figure>
     <p class="when">${r.approx ? 'Yaklaşık ' : ''}${esc(r.label)}</p>
     <h3 id="dlgT">${esc(r.title)}</h3>
     ${r.note ? `<p class="note">${esc(r.note)}</p>` : ''}

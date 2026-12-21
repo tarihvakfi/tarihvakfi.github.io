@@ -10,7 +10,7 @@ const find = id => (id && typeof findRecordById === 'function') ? findRecordById
 const prep = row => { try { return A.prepareRecords([row])[0] || null; } catch (e) { return null; } };
 const idFrom = href => { try { return new URL(href, location.href).searchParams.get('id'); } catch (e) { return null; } };
 const caption = r => (r.img ? (r.credit ? 'Görsel: ' + A.esc(r.credit) : 'Özgün görsel') : 'Bu çizim yalnızca kayıttaki bilgilerle hazırlandı; özgün görsel eklendiğinde yerini alacak.')
-  + (A.SLIP[r.status] ? ' Sarı not, kayıtta henüz kesinleşmemiş bir bilgiye işaret ediyor.' : '');
+  + (r.slip ? ' Sarı not, kayıtta henüz kesinleşmemiş bir bilgiye işaret ediyor.' : '');
 
 function decorateCards(root){
   root.querySelectorAll('.item-card:not(.with-art)').forEach(card => {
