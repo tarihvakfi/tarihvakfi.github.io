@@ -1,0 +1,4 @@
+{
+  "note": "Saatlik yayın sırasında tools/refresh_chronology_snapshot.mjs bu dosyayı canlı verinin kopyasıyla doldurur. Depodaki hali bilerek boştur; boşken sayfalar chronology_public.json ile açılır.",
+  "records": []
+}

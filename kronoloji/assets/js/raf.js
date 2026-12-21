@@ -233,6 +233,8 @@ dockYr.addEventListener('pointerup', endScrub); dockYr.addEventListener('pointer
 /* boot */
 const CONFIG = window.TVK_CHRONOLOGY_CONFIG || {};
 const STATIC_URL = 'assets/data/chronology_public.json';
+/* a copy of the live data saved by the hourly site build; the checked-in file is the fallback */
+const SNAPSHOT_URL = 'assets/data/chronology_snapshot.json';
 const extractRows = p => Array.isArray(p) ? p : (p && (p.records || p.data || p.chronology_public)) || null;
 async function fetchJSON(url, opts = {}, timeout = 0){
   const ctl = timeout ? new AbortController() : null, tm = ctl ? setTimeout(() => ctl.abort(), timeout) : 0;
@@ -274,13 +276,25 @@ function render(list, first){
 async function boot(){
   readParams();
   fetchJSON('assets/data/site_content.json').then(c => applyContent(c && (c.content || c))).catch(() => {});
-  let shown = false;
-  try { render(prepareRecords(await fetchRows(STATIC_URL)), true); shown = true; }
-  catch (e) { console.warn('Statik kronoloji verisi yüklenemedi', e); }
+  /* the live request goes out at once; it used to wait until the stored data had been drawn */
+  let livePromise = null;
   if (CONFIG.liveDataUrl && CONFIG.preferLiveData !== false) {
+    const url = CONFIG.liveDataUrl + (CONFIG.liveDataUrl.includes('?') ? '&' : '?') + '_=' + Date.now();
+    livePromise = fetchJSON(url, {cache:'no-store'}, 35000);
+    livePromise.catch(() => {});
+  }
+  let shown = false;
+  for (const url of [SNAPSHOT_URL, STATIC_URL]) {
+    if (shown) break;
+    try { const list = prepareRecords(await fetchRows(url)); if (list.length) { render(list, true); shown = true; } }
+    catch (e) { if (url === STATIC_URL) console.warn('Statik kronoloji verisi yüklenemedi', e); }
+  }
+  if (livePromise) {
     try {
-      const url = CONFIG.liveDataUrl + (CONFIG.liveDataUrl.includes('?') ? '&' : '?') + '_=' + Date.now();
-      const live = prepareRecords(await fetchRows(url, {cache:'no-store'}, 35000));
+      const payload = await livePromise, rows = extractRows(payload);
+      if (!Array.isArray(rows)) throw new Error('kayıt listesi yok');
+      applyContent(payload && !Array.isArray(payload) ? payload.content : null);
+      const live = prepareRecords(rows);
       if (live.length) { render(live, !shown); shown = true; }
     } catch (e) { console.warn('Canlı kronoloji verisi yüklenemedi', e); }
   }

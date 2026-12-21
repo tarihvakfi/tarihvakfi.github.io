@@ -32,6 +32,16 @@ jobs:
           else
             echo "::warning::Snapshot yenilenemedi — mevcut js/snapshot.js ile devam ediliyor."
           fi
+      - name: Refresh chronology snapshot
+        # Kronoloji sayfaları kaydı önce bu kopyada arar; kopya güncelse kayıt sayfası
+        # canlı Apps Script yanıtını beklemeden açılır. Uç yanıt vermezse yayın durmaz:
+        # depodaki boş dosya yayımlanır, sayfalar eskisi gibi canlı veriyi bekler.
+        run: |
+          if node tools/refresh_chronology_snapshot.mjs; then
+            echo "Kronoloji anlık görüntüsü yenilendi."
+          else
+            echo "::warning::Kronoloji anlık görüntüsü yenilenemedi — sayfalar canlı veriyi bekleyerek açılacak."
+          fi
       - name: Check required files
         run: |
           test -f index.html
