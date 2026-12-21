@@ -24,111 +24,116 @@
 </div>
 
     <main class="page-shell" id="main">
-      <section class="section">
+      <section class="section contribute-hero">
         <p class="eyebrow" data-content="contribute.hero.eyebrow">Katkı ve düzeltme</p>
         <h1 data-content="contribute.hero.title">Düzeltme Öner</h1>
         <p class="lead" data-content="contribute.hero.lead">Kronoloji çalışma sürümüdür. Tarih, kategori, açıklama veya kaynak bilgisi için düzeltme önerileri kayıt ID'siyle birlikte toplanmalıdır.</p>
       </section>
 
-      <section class="section grid-2">
-        <article class="detail-box contribute-intro">
-          <h2 data-content="contribute.form.title">Öneri Formu</h2>
-          <p data-content="contribute.form.text">Form doğrudan bu sayfadan gönderilir. Tekil kayıt sayfasından gelirseniz kayıt ID'si ve başlık otomatik doldurulur.</p>
-          <p class="mini-note" data-content="contribute.form.note">Gönderimler kronoloji çalışma dosyasında “Düzeltme Önerileri” sekmesine düşer.</p>
-        </article>
-        <article class="detail-box">
-          <h2 data-content="contribute.email.title">E-posta ile Bildir</h2>
-          <p data-content="contribute.email.text">Form gönderimi çalışmazsa aynı bilgileri e-posta taslağı olarak da iletebilirsiniz. Bildirimler Arif Solmaz'a gider.</p>
-          <a class="button secondary" id="correctionMailFallback" href="#" data-local="arif.solmaz" data-host="gmail" data-tld="com" data-content="contribute.email.link">E-posta taslağı aç</a>
-        </article>
-      </section>
+      <div class="contribute-layout">
+        <section class="contribute-main" aria-labelledby="correctionFormTitle">
+          <form class="correction-form" id="correctionForm" method="post" target="correctionSubmitFrame" aria-describedby="correctionStatus">
+            <input type="hidden" name="form_type" value="chronology_correction">
+            <input type="hidden" name="page_url" id="correctionPageUrl">
+            <input type="hidden" name="record_title" id="correctionRecordTitle">
 
-      <section class="section">
-        <form class="detail-box correction-form" id="correctionForm" method="post" target="correctionSubmitFrame" aria-describedby="correctionStatus">
-          <input type="hidden" name="form_type" value="chronology_correction">
-          <input type="hidden" name="page_url" id="correctionPageUrl">
-          <input type="hidden" name="record_title" id="correctionRecordTitle">
-
-          <div class="form-head">
-            <div>
-              <h2 data-content="contribute.embedded_form.title">Tarih Vakfı Dijital Kronolojisi Düzeltme Önerisi</h2>
+            <div class="form-head">
+              <h2 id="correctionFormTitle" data-content="contribute.embedded_form.title">Tarih Vakfı Dijital Kronolojisi Düzeltme Önerisi</h2>
               <p data-content="contribute.embedded_form.text">Lütfen mümkünse kayıt ID'sini ve öneriyi destekleyen kaynak/kanıtı ekleyin.</p>
+              <p class="form-key"><b class="req">*</b> işaretli alanlar zorunludur.</p>
+              <span class="form-endpoint-status" id="correctionEndpointStatus">Gönderim hazırlanıyor</span>
             </div>
-            <span class="form-endpoint-status" id="correctionEndpointStatus">Gönderim hazırlanıyor</span>
+
+            <!-- Bir kayıttan gelindiyse raf-enhance.js o kaydın çizimini buraya ekler; boşken görünmez. -->
+            <div class="contribute-intro"></div>
+
+            <div class="correction-grid">
+              <label class="field-full field-id">
+                <span>Kayıt ID <b class="req" aria-hidden="true">*</b></span>
+                <input id="correctionRecordId" name="record_id" type="text" required placeholder="Örn. TV00021 veya tvk-01-0024-eve" autocomplete="off">
+              </label>
+
+              <fieldset class="field-full correction-topics">
+                <legend>Düzeltme konusu <b class="req" aria-hidden="true">*</b><span class="sr"> (zorunlu, en az birini seçin)</span></legend>
+                <div class="topic-list">
+                  <label><input type="checkbox" name="topics" value="Tarih"> Tarih</label>
+                  <label><input type="checkbox" name="topics" value="Başlık"> Başlık</label>
+                  <label><input type="checkbox" name="topics" value="Açıklama"> Açıklama</label>
+                  <label><input type="checkbox" name="topics" value="Kategori / tür"> Kategori / tür</label>
+                  <label><input type="checkbox" name="topics" value="Faaliyet kodu"> Faaliyet kodu</label>
+                  <label><input type="checkbox" name="topics" value="Kaynak"> Kaynak</label>
+                  <label><input type="checkbox" name="topics" value="Başka"> Başka</label>
+                </div>
+              </fieldset>
+
+              <label class="field-full">
+                <span>Mevcut bilgi</span>
+                <textarea id="correctionCurrentValue" name="current_value" rows="3" placeholder="Hangi mevcut bilgi düzeltilmeli?"></textarea>
+              </label>
+
+              <label class="field-full">
+                <span>Önerilen düzeltme <b class="req" aria-hidden="true">*</b></span>
+                <textarea id="correctionProposed" name="proposed_correction" rows="5" required placeholder="Bilginin nasıl görünmesini öneriyorsunuz?"></textarea>
+              </label>
+
+              <label class="field-full">
+                <span>Kaynak / kanıt <b class="req" aria-hidden="true">*</b></span>
+                <textarea id="correctionEvidence" name="evidence" rows="4" required placeholder="Kitap, dergi, arşiv belgesi, web bağlantısı veya tanıklık bilgisi"></textarea>
+              </label>
+
+              <label class="field-full">
+                <span>Kaynak bağlantısı veya künyesi</span>
+                <input id="correctionSourceLink" name="source_link" type="text" placeholder="İsteğe bağlı">
+              </label>
+            </div>
+
+            <div class="correction-grid correction-contact">
+              <label>
+                <span>Ad soyad</span>
+                <input id="correctionName" name="name" type="text" placeholder="İsteğe bağlı" autocomplete="name">
+              </label>
+
+              <label>
+                <span>E-posta</span>
+                <input id="correctionEmail" name="email" type="email" placeholder="Takip için isteğe bağlı" autocomplete="email">
+              </label>
+
+              <label class="field-full">
+                <span>Not</span>
+                <textarea id="correctionNote" name="note" rows="3" placeholder="Ek açıklama, bağlam veya takip notu"></textarea>
+              </label>
+            </div>
+
+            <label class="consent-row">
+              <input id="correctionConsent" name="consent" type="checkbox" value="accepted" required>
+              <span>İletişim bilgilerimin yalnızca bu düzeltme önerisini takip etmek için kullanılmasını kabul ediyorum. <b class="req" aria-hidden="true">*</b></span>
+            </label>
+
+            <div class="form-actions">
+              <button class="button" type="submit" data-content="contribute.embedded_form.submit">Öneriyi gönder</button>
+              <button class="button secondary" type="reset" data-content="contribute.embedded_form.reset">Temizle</button>
+            </div>
+            <p class="copy-status" id="correctionStatus" role="status" aria-live="polite"></p>
+          </form>
+          <iframe class="hidden-submit-frame" name="correctionSubmitFrame" title="Düzeltme önerisi gönderim sonucu"></iframe>
+        </section>
+
+        <aside class="contribute-aside" aria-label="Form hakkında">
+          <article class="aside-block">
+            <h2 data-content="contribute.form.title">Öneri Formu</h2>
+            <p data-content="contribute.form.text">Form doğrudan bu sayfadan gönderilir. Tekil kayıt sayfasından gelirseniz kayıt ID'si ve başlık otomatik doldurulur.</p>
+            <p class="mini-note" data-content="contribute.form.note">Gönderimler kronoloji çalışma dosyasında “Düzeltme Önerileri” sekmesine düşer.</p>
+          </article>
+          <article class="aside-block">
+            <h2 data-content="contribute.email.title">E-posta ile Bildir</h2>
+            <p data-content="contribute.email.text">Form gönderimi çalışmazsa aynı bilgileri e-posta taslağı olarak da iletebilirsiniz. Bildirimler Arif Solmaz'a gider.</p>
+            <a class="button secondary" id="correctionMailFallback" href="#" data-local="arif.solmaz" data-host="gmail" data-tld="com" data-content="contribute.email.link">E-posta taslağı aç</a>
+          </article>
+          <div class="note">
+            <span data-content="contribute.note">Düzeltme süreci, belirsiz kayıtları gizlemek yerine kaynak ve kanıtla iyileştirmeyi amaçlar.</span>
           </div>
-
-          <div class="correction-grid">
-            <label>
-              <span>Kayıt ID</span>
-              <input id="correctionRecordId" name="record_id" type="text" required placeholder="Örn. TV00021 veya tvk-01-0024-eve" autocomplete="off">
-            </label>
-
-            <label>
-              <span>E-posta</span>
-              <input id="correctionEmail" name="email" type="email" placeholder="Takip için isteğe bağlı" autocomplete="email">
-            </label>
-
-            <fieldset class="field-full correction-topics">
-              <legend>Düzeltme konusu</legend>
-              <label><input type="checkbox" name="topics" value="Tarih"> Tarih</label>
-              <label><input type="checkbox" name="topics" value="Başlık"> Başlık</label>
-              <label><input type="checkbox" name="topics" value="Açıklama"> Açıklama</label>
-              <label><input type="checkbox" name="topics" value="Kategori / tür"> Kategori / tür</label>
-              <label><input type="checkbox" name="topics" value="Faaliyet kodu"> Faaliyet kodu</label>
-              <label><input type="checkbox" name="topics" value="Kaynak"> Kaynak</label>
-              <label><input type="checkbox" name="topics" value="Başka"> Başka</label>
-            </fieldset>
-
-            <label class="field-full">
-              <span>Mevcut bilgi</span>
-              <textarea id="correctionCurrentValue" name="current_value" rows="3" placeholder="Hangi mevcut bilgi düzeltilmeli?"></textarea>
-            </label>
-
-            <label class="field-full">
-              <span>Önerilen düzeltme</span>
-              <textarea id="correctionProposed" name="proposed_correction" rows="5" required placeholder="Bilginin nasıl görünmesini öneriyorsunuz?"></textarea>
-            </label>
-
-            <label class="field-full">
-              <span>Kaynak / kanıt</span>
-              <textarea id="correctionEvidence" name="evidence" rows="4" required placeholder="Kitap, dergi, arşiv belgesi, web bağlantısı veya tanıklık bilgisi"></textarea>
-            </label>
-
-            <label>
-              <span>Kaynak bağlantısı veya künyesi</span>
-              <input id="correctionSourceLink" name="source_link" type="text" placeholder="İsteğe bağlı">
-            </label>
-
-            <label>
-              <span>Ad soyad</span>
-              <input id="correctionName" name="name" type="text" placeholder="İsteğe bağlı" autocomplete="name">
-            </label>
-
-            <label class="field-full">
-              <span>Not</span>
-              <textarea id="correctionNote" name="note" rows="3" placeholder="Ek açıklama, bağlam veya takip notu"></textarea>
-            </label>
-          </div>
-
-          <label class="consent-row">
-            <input id="correctionConsent" name="consent" type="checkbox" value="accepted" required>
-            <span>İletişim bilgilerimin yalnızca bu düzeltme önerisini takip etmek için kullanılmasını kabul ediyorum.</span>
-          </label>
-
-          <div class="form-actions">
-            <button class="button" type="submit" data-content="contribute.embedded_form.submit">Öneriyi gönder</button>
-            <button class="button secondary" type="reset" data-content="contribute.embedded_form.reset">Temizle</button>
-          </div>
-          <p class="copy-status" id="correctionStatus" role="status" aria-live="polite"></p>
-        </form>
-        <iframe class="hidden-submit-frame" name="correctionSubmitFrame" title="Düzeltme önerisi gönderim sonucu"></iframe>
-      </section>
-
-      <section class="section">
-        <div class="note">
-          <span data-content="contribute.note">Düzeltme süreci, belirsiz kayıtları gizlemek yerine kaynak ve kanıtla iyileştirmeyi amaçlar.</span>
-        </div>
-      </section>
+        </aside>
+      </div>
     </main>
 
     <footer class="footer">

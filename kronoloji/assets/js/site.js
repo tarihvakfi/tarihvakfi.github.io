@@ -143,6 +143,7 @@ const LEGACY_CONTENT_GUARDS = {
   "archive.footer.note": ["kayıt ID, erişim tarihi"],
   "citation.format": ["kayıt {id}, erişim tarihi"],
   "filters.all_activity_codes": ["Tüm faaliyet kodları"],
+  "contribute.form.text": ["Google Form bağlantısı kesinleştiğinde"],
 };
 let allRecords = [];
 let siteContent = {};

@@ -41,9 +41,29 @@ Menü adları her sayfada `nav.timeline`, `nav.archive`, `nav.dashboard` anahtar
 | `assets/img/kayitlar/` | Yeni klasör (kayıt görselleri için) |
 | `apps-script/ChronologyPublicApi.gs` | Değişti (isteğe bağlı görsel sütunları) |
 
-`site.js`, `config.js`, `editorial.js`, `style.css` ve veri dosyalarına dokunulmadı.
+`site.js`, `config.js`, `editorial.js`, `style.css` ve veri dosyalarına dokunulmadı
+(sonradan `site.js`'e yalnızca bir eski metin koruması eklendi; bkz. "Düzeltme formu").
 `editorial.js`, `editorial.css` ve `assets/img/archive-collage.png`, `archive-themes.png`
 artık hiçbir sayfada kullanılmıyor; istenirse silinebilir.
+
+## Düzeltme formu
+
+`contribute.html` iki sütundur: solda form (masadaki tek kâğıt), sağda form hakkındaki
+notlar ("Öneri Formu", "E-posta ile Bildir", süreç notu). 900 pikselden dar ekranlarda
+notlar formun altına iner.
+
+- Alanların kimlikleri (`id`), adları (`name`) ve `data-content` anahtarları değişmedi;
+  `site.js` ve Apps Script aynı alanları okur. Yalnızca sıra değişti: iletişim alanları
+  (ad soyad, e-posta, not) formun sonunda bir arada durur.
+- Kayıttan gelindiğinde (`?id=…`) `raf-enhance.js` kaydın çizimini formun içindeki boş
+  `.contribute-intro` kutusuna ekler; kutu boşken görünmez.
+- Görünüm `raf-pages.css` içindeki "correction form" bölümündedir. `style.css`'teki eski
+  form kuralları hâlâ yüklendiği için orada ayarlanan her şey bu bölümde yeniden tanımlanır.
+  Alan çerçevesi ve dolguları `--field-line`, `--field` ve `--sheet-tint` değişkenlerinden
+  gelir; açık ve koyu tema için ayrı değerleri vardır.
+- "Site Metinleri" sekmesinde `contribute.form.text` için duran eski cümle ("Google Form
+  bağlantısı kesinleştiğinde…") `site.js` içindeki `LEGACY_CONTENT_GUARDS` listesiyle yok
+  sayılır; sayfa güncel varsayılan metni gösterir. Hücre güncellenirse yeni metin geçerli olur.
 
 ## Veri
 
