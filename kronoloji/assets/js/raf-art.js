@@ -76,7 +76,11 @@ function normalizeRow(row){
   const kind = KINDS.includes(row.item_kind) ? row.item_kind : 'other';
   const status = ST.includes(row.verification_status) ? row.verification_status : 'other';
   const iso = /^\d{4}-\d\d-\d\d$/.test(clean(row.start_date)) ? clean(row.start_date) : '';
-  return {id: clean(row.id), year, label: dateLabel(row, year), iso, title: t, cats: cat ? [cat] : [], kind, status, note,
+  const label = dateLabel(row, year);
+  /* "yaklaşık" is said only of a date that is still open and names no month: a month and
+     a year ("Ocak 2006", "Şubat–Mart 1991") is shown as it stands */
+  const approx = status === 'uncertain_date' && !MONTHS.some(m => label.includes(m));
+  return {id: clean(row.id), year, label, approx, iso, title: t, cats: cat ? [cat] : [], kind, status, note,
     code: CODE_FAM[full] ? full : code, group: clean(row.activity_group), img: imagePath(row.gorsel || row.image), credit: clean(row.gorsel_kaynak || row.image_credit)};
 }
 /* what a record is drawn as: the activity code, checked against its activity
@@ -199,7 +203,7 @@ function artHTML(r){
   return `<span class="art a-${type}" style="${st}" aria-hidden="true">${inner}${slip(r)}</span>`;
 }
 function objHTML(r){
-  return `<figure class="obj"><button type="button" data-id="${r.id}" aria-label="${esc(r.title)}">${artHTML(r)}</button><figcaption><span class="${r.status==='uncertain_date'?'u':''}">${esc(r.label)}</span></figcaption></figure>`;
+  return `<figure class="obj"><button type="button" data-id="${r.id}" aria-label="${esc(r.title)}">${artHTML(r)}</button><figcaption><span class="${r.approx?'u':''}">${esc(r.label)}</span></figcaption></figure>`;
 }
 
 /* a shelf of bound years, for pages other than the timeline */
