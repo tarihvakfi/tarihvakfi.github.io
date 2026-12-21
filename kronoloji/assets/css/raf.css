@@ -156,11 +156,14 @@ mark{background:var(--mark);color:inherit;border-radius:2px;padding:0 .05em}
 .obj figcaption .u::before{content:"yaklaşık "}
 .more-obj{flex:none;align-self:center;font:inherit;font-size:.9rem;color:var(--ink);background:none;border:1px dashed var(--muted);border-radius:6px;padding:1rem 1.1rem;cursor:pointer;line-height:1.3}
 
-.art{position:relative;display:block;overflow:hidden;transform:rotate(var(--r,0deg));transition:transform .25s ease;
+/* The drawings are measured as on the shelf, where they sit in a button reset with all:unset
+   (width plus padding). Saying so here keeps a book's title column the same width in the
+   record dialog and on the record page, where long words used to be cut off. */
+.art{position:relative;display:block;box-sizing:content-box;overflow:hidden;transform:rotate(var(--r,0deg));transition:transform .25s ease;
   box-shadow:0 1px 1px rgba(20,15,10,.12),0 8px 16px -8px rgba(20,15,10,.45);font-family:var(--serif);text-align:left}
 .obj>button:hover .art{transform:rotate(0) translateY(-6px)}
 .art span{display:block}
-.art .bk-t,.art .mg-d,.art .tk-t,.art .ps-t,.art .fd-t,.art .dc-t{display:-webkit-box}
+.art .bk-t,.art .mg-d,.art .tk-t,.art .ps-t,.art .fd-t,.art .dc-t{display:-webkit-box;overflow-wrap:anywhere}
 /* book cover */
 .a-book{width:124px;height:182px;background:linear-gradient(90deg,rgba(0,0,0,.22) 0,rgba(255,255,255,.12) 5px,rgba(0,0,0,0) 9px),var(--bg);color:var(--fg);padding:16px 13px 12px 17px;display:flex;flex-direction:column;border-radius:1px 3px 3px 1px}
 .bk-a{font-family:var(--sans);font-size:9px;letter-spacing:.02em;opacity:.85;line-height:1.25;min-height:11px}
@@ -228,7 +231,9 @@ mark{background:var(--mark);color:inherit;border-radius:2px;padding:0 .05em}
 .sig{align-self:end}
 /* dialog shows the object large */
 .dl-art{display:flex;justify-content:center;padding:1.4rem 0 .4rem}
-.dl-art .art{zoom:1.55;--r:0deg!important}
+/* an invitation is wide and short, the others tall: each is shown about as large as before */
+.dl-art .art{zoom:1.4;--r:0deg!important}
+.dl-art .a-ticket{zoom:1.55}
 /* mobile dock: the year in your thumb's reach */
 .dock{display:none;position:fixed;left:0;right:0;bottom:0;z-index:8;grid-template-columns:auto 1fr auto auto;align-items:center;gap:.5rem;padding:.55rem .75rem calc(.55rem + env(safe-area-inset-bottom,0px));background:var(--paper) var(--grain);border-top:1px solid var(--rule);box-shadow:0 -8px 20px -12px rgba(0,0,0,.3)}
 .dock button{font:inherit;font-size:1.05rem;color:var(--ink);background:none;border:1px solid var(--rule);border-radius:99px;min-width:44px;height:44px;padding:0 .9rem;cursor:pointer}
@@ -266,7 +271,8 @@ mark{background:var(--mark);color:inherit;border-radius:2px;padding:0 .05em}
   .dl{max-height:92vh!important;padding:1rem 1.1rem calc(1.5rem + env(safe-area-inset-bottom,0px))!important}
   .dl h3{font-size:1.55rem!important}
   .sig button{font-size:1.1rem!important;display:-webkit-box!important;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
-  .dl-art .art{zoom:1.1!important}
+  .dl-art .art{zoom:1!important}
+  .dl-art .a-ticket{zoom:1.1!important}
   .facts{grid-template-columns:1fr!important;gap:0!important}
   .facts dt{margin-top:.55rem;font-size:.85rem}
   .acts button{flex:1 1 auto}
@@ -293,6 +299,9 @@ dialog::backdrop{background:rgba(15,20,30,.5)}
 .x{font:inherit;font-size:1.5rem;line-height:1;background:none;border:0;color:var(--muted);cursor:pointer;padding:.2rem .4rem;border-radius:4px}
 .dl .when{font-family:var(--serif);font-size:1.1rem;color:var(--muted);margin:1.4rem 0 .3rem}
 .dl h3{font-family:var(--serif);font-weight:400;font-size:clamp(1.5rem,3.6vw,2.1rem);line-height:1.15;letter-spacing:-.01em;margin:0 0 1.2rem;overflow-wrap:anywhere}
+/* a long text is set smaller, whole, instead of filling the window in display type */
+.dl h3.is-long{font-size:clamp(1.25rem,2.6vw,1.5rem)!important;line-height:1.28;letter-spacing:0}
+.dl h3.is-xlong{font-size:clamp(1.08rem,2.1vw,1.22rem)!important;line-height:1.4;letter-spacing:0}
 .note{font-size:1rem;color:var(--muted);margin:-.5rem 0 1.2rem;max-width:60ch}
 .facts{display:grid;grid-template-columns:auto 1fr;gap:.35rem 1.25rem;margin:0 0 1.25rem;font-size:.95rem}
 .facts dt{color:var(--muted)}.facts dd{margin:0}

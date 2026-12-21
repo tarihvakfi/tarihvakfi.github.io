@@ -1,11 +1,16 @@
 # Kronoloji sitesi: "Otuz beş yıl, bir rafta"
 
-Menüde üç sayfa var:
+Menüde dört sayfa var:
 
 - `index.html`: **Kronoloji**, sitenin ön sayfası. Yıllar raftaki ciltler olarak; seçilen
   yılın kayıtları çizimleriyle, "Bugün, geçmiş yıllarda" ve "Yedi dönemden yedi iz".
-- `archive.html`: **Arşiv**. Arama, süzme ve atıf aynen çalışır; kartlarda kaydın çizimi görünür.
-- `dashboard.html`: **Görsel Özet**. Sayılar ve grafikler korunur; yalnızca görünüm değişti.
+- `archive.html`: **Arşiv**. Arama, süzme, atıf ve sonucu CSV olarak indirme; kartlarda
+  kaydın çizimi görünür.
+- `dashboard.html`: **Görsel Özet**. Faaliyet sayıları ve grafikler.
+- `about.html`: **Hakkında**. Kronolojinin nasıl hazırlandığı, sitenin kullanımı, kayıtların
+  nasıl okunacağı, hazırlayanlar ve katkı çağrısı. Metin sayfanın içindedir; cümlelerdeki
+  sayılar (kayıt, faaliyet, tarih kesinliği) ve kod tablosu ziyaretçinin o an gördüğü
+  veriden hesaplanır (`site.js`: `initAbout`), elle güncellenmez.
 
 Menüde olmayan iki sayfa, kayıtlardan açılır:
 
@@ -24,7 +29,14 @@ değişmedi. Bu sayfalarda yalnızca başlık ve görünüm değişti; içerik a
 kimlikleri (`id`) ve `data-content` anahtarları korundu. Ön sayfanın metinleri de
 "Site Metinleri"nden değiştirilebilir: `raf.hero.title`, `raf.hero.lead`,
 `raf.search.placeholder`, `raf.eras.title`, `raf.eras.lead`, `raf.footer.note`.
-Menü adları her sayfada `nav.timeline`, `nav.archive`, `nav.dashboard` anahtarlarından gelir.
+Menü adları her sayfada `nav.timeline`, `nav.archive`, `nav.dashboard`, `nav.about`
+anahtarlarından gelir.
+
+"Site Metinleri" sekmesindeki bir hücre, sayfadaki varsayılan metnin yerini alır. Varsayılanı
+değişen bir metnin eski hâli sekmede duruyorsa sayfa eski cümleyi göstermesin diye `site.js`
+içindeki `LEGACY_CONTENT_GUARDS` listesi o eski cümleyi yok sayar; hücre yeniden yazılırsa
+yeni metin geçerli olur. Adı değişen alanlar (ör. "Kaynak" yerine "Çalışma tablosundaki
+yeri") yeni anahtar kullanır; desteklenen anahtarların listesi `assets/data/site_content.json`.
 
 ## Dosyalar
 
@@ -39,6 +51,7 @@ Menü adları her sayfada `nav.timeline`, `nav.archive`, `nav.dashboard` anahtar
 | `assets/js/raf.js` | Yeni: Kronoloji (ön sayfa) |
 | `assets/js/raf-enhance.js` | Yeni: arşiv, kayıt ve düzeltme sayfalarına çizim ekler |
 | `assets/img/kayitlar/` | Yeni klasör (kayıt görselleri için) |
+| `assets/img/onizleme.png` | Bağlantı paylaşıldığında görünen ön izleme görseli (`og:image`) |
 | `apps-script/ChronologyPublicApi.gs` | Değişti (isteğe bağlı görsel sütunları) |
 
 `site.js`, `config.js`, `editorial.js`, `style.css` ve veri dosyalarına dokunulmadı
@@ -57,6 +70,12 @@ notlar formun altına iner.
   (ad soyad, e-posta, not) formun sonunda bir arada durur.
 - Kayıttan gelindiğinde (`?id=…`) `raf-enhance.js` kaydın çizimini formun içindeki boş
   `.contribute-intro` kutusuna ekler; kutu boşken görünmez.
+- "Eksik kayıt (ekleme)" konusu seçildiğinde kayıt no zorunlu olmaktan çıkar (yeni bir kayıt
+  önerisinin numarası olmaz). "Kaydın çıkarılması" ve bu konu, sunucuya öteki konular gibi
+  `topics` alanında gider; Apps Script'te değişiklik gerekmez.
+- Adının "düzelten" ya da "katkıda bulunan" olarak paylaşılmasını isteyen, adını yazıp bunu
+  "Not" alanında belirtir (Hakkında sayfası ve formdaki açıklama böyle söyler); bunun için
+  ayrı bir alan ya da sunucu değişikliği yoktur.
 - Görünüm `raf-pages.css` içindeki "correction form" bölümündedir. `style.css`'teki eski
   form kuralları hâlâ yüklendiği için orada ayarlanan her şey bu bölümde yeniden tanımlanır.
   Alan çerçevesi ve dolguları `--field-line`, `--field` ve `--sheet-tint` değişkenlerinden
@@ -64,6 +83,40 @@ notlar formun altına iner.
 - "Site Metinleri" sekmesinde `contribute.form.text` için duran eski cümle ("Google Form
   bağlantısı kesinleştiğinde…") `site.js` içindeki `LEGACY_CONTENT_GUARDS` listesiyle yok
   sayılır; sayfa güncel varsayılan metni gösterir. Hücre güncellenirse yeni metin geçerli olur.
+
+## Kayıt, faaliyet, tarih kesinliği
+
+Bu üç kavram her sayfada aynı adla geçer. Tarih kesinliği, inceleme ve arama kuralları
+`raf-art.js` (ön sayfa) ve `site.js` (öteki sayfalar) içinde ayrı ayrı ama aynı biçimde
+yazılıdır; birini değiştiren ötekini de değiştirmelidir. Ziyaretçiye anlatımı `about.html`
+içindedir.
+
+- **Kayıt ve faaliyet.** Editörler birçok etkinliği özetleyen bir satırı, özetlediği etkinlik
+  sayısı kadar tekrar eder; her satırın kendi faaliyet kodu vardır ("…Toplam 129 Etkinlik…"
+  129 satırdır). Aynı yıl, tarih ve metni taşıyan satırlar tek **kayıt** olarak listelenir
+  (ön sayfa, Arşiv, Görsel Özet tablosu) ve kaç **faaliyet** olduğu yanında yazar. Sayılar
+  (Görsel Özet, CSV) faaliyetleri, yani tablo satırlarını sayar. Hangi satırların tek kayıt
+  olduğuna tek bir yerde karar verilir: `raf-art.js` içindeki `recordKey` (yıl, gösterilen
+  tarih ve metnin tamamı); `site.js` aynı anahtarı oradan alır.
+- **Uzun metinler.** Sunucunun `title` alanı 140 karakterde kesilir. Sayfalar kesik başlığı
+  değil metnin tamamını gösterir (`site.js`: `titleParts`); uzun metin kayıt sayfasında ve
+  kayıt penceresinde daha küçük başlık boyutuyla, bir kez yazılır. Kısaltılmış biçim
+  yalnızca tablo satırında, atıfta ve tarayıcı sekmesinde kullanılır.
+- **Tarih kesinliği.** `start_date` doluysa "Tam tarihli"; değilse tarihte ay adı varsa "Ay ve
+  yıl belli"; o da yoksa "Tarihi yaklaşık" (tarih "yaklaşık" sözüyle yazılır, çizime sarı
+  "tarihi?" notu iliştirilir). Tablonun `verified` durumu yalnızca "tam tarihi var ve işaret
+  konmamış" demek olduğu için "Kaynaklarla doğrulandı" diye gösterilmez.
+- **İnceleme.** `needs_review` (kodu boş, yılı dönem dışı ya da editörün soru işareti
+  koyduğu satır) ayrı bir bilgidir: "Editör incelemesi bekliyor". Ay ve yılı belli bir tarih
+  inceleme bekleyen bir kayıt sayılmaz.
+- **Çalışma tablosundaki yeri.** `source_cell` (ör. D234) bir kaynak değil, satırın tablodaki
+  hücresidir; satır eklendikçe değişir. Kayıt sayfasında bu adla gösterilir, atıfta yer
+  almaz. Atıf kalıcı kayıt numarasını verir.
+- **Arama.** Yazılan sözcüklerin hepsi aranır; tırnak içindekiler birlikte aranır. Büyük-küçük
+  harf, Türkçe harfler (ı/i, ö/o…) ve kıvrık tırnaklar eşlenir. Arşiv ve Görsel Özet'te arama
+  ile süzgeçler, ön sayfada arama ile tür seçimi sayfanın adresine yazılır (`?q=…&kind=…`).
+- **Faaliyet adları.** Grafik ve süzgeçte bir faaliyet türü, kodunun kökünden (KON, KON_ANK →
+  "Konferans / söyleşi") tek adla anılır.
 
 ## Veri
 
@@ -86,17 +139,23 @@ Yayına çıkmadan önce sayfada şu temizlik yapılır (kaynak tablo değişmez
   tek kayıt olarak gösterilir ve tüm türleri taşır.
 - "2006–05–01 00:00:00" gibi tablo zaman damgaları "1 Mayıs 2006" olarak gösterilir.
 - Yılı olmayan tarihlere ("23 Şubat") yıl eklenir.
-- Tarihi henüz kesinleşmemiş kayıtlarda "yaklaşık" yalnızca tarihte ay adı yoksa yazılır
-  ("yaklaşık 2006"). Ay ve yıl varsa ("Ocak 2006", "Şubat–Mart 1991") tarih olduğu gibi
-  gösterilir; bu kayıtlara sarı "tarihi?" notu da çizilmez. Kaynak durumu ("Tarihi henüz
-  kesinleşmedi") ve kayıt penceresindeki tam tarih sorusu aynı kalır.
+- "Yaklaşık" yalnızca tarihte gün de ay adı da yoksa yazılır ("yaklaşık 2006"). Ay ve yıl
+  varsa ("Ocak 2006", "Şubat–Mart 1991") tarih olduğu gibi gösterilir; bu kayıtlara sarı
+  "tarihi?" notu çizilmez. Kayıt penceresi gün sorusunu yalnızca tek ay ve yıl taşıyan,
+  tek faaliyetlik etkinliklere sorar; yayınlara sormaz.
 - Kategori alanındaki editör notları ve kısa iç kodlar (`osm4`, `kit 100` vb.)
   ve `D_` öneki herkese açık sayfada gösterilmez.
-- Yalnızca "[Gizli bilgi içeriyor]" olan kayıtlar gösterilmez.
+- Yalnızca "[Gizli bilgi içeriyor]" olan kayıtlar hiçbir sayfada gösterilmez ve sayılmaz
+  (`raf-art.js`: `isSecret`, `site.js`: `isWithheld`).
 
 Bu kurallar `assets/js/raf-art.js` içindeki `normalizeRow` ve `prepareRecords`
-fonksiyonlarındadır. Arşiv ve Görsel Özet `site.js` verisini olduğu gibi gösterir;
-bu temizlik orada henüz uygulanmıyor.
+fonksiyonlarındadır. Arşiv, Görsel Özet ve kayıt sayfası (`site.js`) tekrar satırlarını
+aynı biçimde tek kayıtta toplar ve uzun metni başlık ile not olarak aynı yerden böler
+(`splitNote`); tarih biçimi ve kategori temizliği ise yalnızca ön sayfadadır.
+
+Depodaki `assets/data/*.csv` dosyaları ve `chronology_public.json` Eylül 2026 dışa
+aktarımından kalmadır; hiçbir sayfa CSV dosyalarına bağlantı vermez. Arşiv'deki "CSV
+indir" düğmesi dosyayı o an tarayıcıda, gösterilen veriden üretir.
 
 Bir kaydın neye çizileceğine faaliyet kodu karar verir; kod ile faaliyet grubu
 çeliştiğinde grup esas alınır. Örneğin kodu boş kalan toplantılar `site.js` ve Apps
@@ -131,7 +190,11 @@ değişmez. Sütunlar eklenmezse hiçbir şey değişmez.
 Ön sayfa şu bağlantıları anlar (eski `timeline.html` adresleri de buraya yönlenir):
 
 - `index.html?q=sergi`: aramayla açar
-- `index.html?kind=publication`: türe göre süzer
+- `index.html?kind=publication` (birden çok tür: `kind=event,project`): türe göre süzer
+- `archive.html?q=…&kind=…&period=2&status=month&code=KON&from=1996&to=2000&sort=reverse&view=table&page=2`:
+  Arşiv'in durumu; `dashboard.html` aynı süzgeç adlarını kullanır. `status`: `day`, `month`,
+  `approx`, `review`. Görsel Özet'teki "Arşivde ara" bağlantıları (`data-archive-link`) seçili
+  arama ve süzgeçleri Arşiv'e taşır.
 
 - `index.html#y1996`: o yılı açar
 - `index.html#TV00019`: o kaydı açar

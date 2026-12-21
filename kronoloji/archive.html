@@ -4,6 +4,14 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <title>Arşiv | Tarih Vakfı Dijital Kronolojisi</title>
+<meta name="description" content="Tarih Vakfı Dijital Kronolojisi’nin bütün kayıtlarında arama: tür, dönem, faaliyet kodu ve yıl aralığına göre süzün, sonucu indirin.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Tarih Vakfı Dijital Kronolojisi">
+<meta property="og:locale" content="tr_TR">
+<meta property="og:title" content="Arşiv | Tarih Vakfı Dijital Kronolojisi">
+<meta property="og:description" content="Tarih Vakfı Dijital Kronolojisi’nin bütün kayıtlarında arama: tür, dönem, faaliyet kodu ve yıl aralığına göre süzün, sonucu indirin.">
+<meta property="og:image" content="https://tarihvakfi.github.io/kronoloji/assets/img/onizleme.png">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
     <link rel="stylesheet" href="assets/css/style.css">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -19,7 +27,7 @@
 <div class="wrap">
   <header class="top">
     <a class="raf-brand" href="index.html" aria-label="Tarih Vakfı Dijital Kronolojisi ana sayfa"><span class="logo" role="img" aria-label="Tarih Vakfı"></span><span>Dijital Kronoloji, 1991–2026</span></a>
-    <nav class="site-nav" aria-label="Ana gezinme"><a href="index.html" data-content="nav.timeline">Kronoloji</a><a href="archive.html" data-content="nav.archive" aria-current="page">Arşiv</a><a href="dashboard.html" data-content="nav.dashboard">Görsel Özet</a></nav>
+    <nav class="site-nav" aria-label="Ana gezinme"><a href="index.html" data-content="nav.timeline">Kronoloji</a><a href="archive.html" data-content="nav.archive" aria-current="page">Arşiv</a><a href="dashboard.html" data-content="nav.dashboard">Görsel Özet</a><a href="about.html" data-content="nav.about">Hakkında</a></nav>
   </header>
 </div>
 
@@ -27,7 +35,7 @@
       <section class="section">
         <p class="eyebrow" data-content="archive.hero.eyebrow">Araştırma arayüzü</p>
         <h1 data-content="archive.hero.title">Arşivde Ara</h1>
-        <p class="lead" data-content="archive.hero.lead">Tam metin arama, dönem, tür, kategori ve doğrulama durumu ile bütün kamu kronolojisi taranabilir.</p>
+        <p class="lead" data-content="archive.hero.lead">Bütün kayıtlar burada aranır; tür, dönem, tarih kesinliği, faaliyet kodu ve yıl aralığıyla süzülür. Arama ve süzgeçler sayfanın adresine yazılır: adresi kopyalayarak sonucu paylaşabilirsiniz.</p>
       </section>
 
       <section class="section">
@@ -62,7 +70,7 @@
           </label>
         </form>
         <div class="archive-toolbar">
-          <p class="result-note" id="archiveCount">Veri yükleniyor.</p>
+          <p class="result-note" id="archiveCount" role="status">Veri yükleniyor.</p>
           <div class="hero-actions">
             <label>
               <span data-content="archive.sort.label">Sıralama</span>
@@ -73,10 +81,11 @@
                 <option value="period" data-content="archive.sort.period">Dönem</option>
               </select>
             </label>
-            <div class="segmented" aria-label="Görünüm">
-              <button class="active" type="button" data-archive-view="cards" data-content="archive.view.cards">Kart</button>
-              <button type="button" data-archive-view="table" data-content="archive.view.table">Tablo</button>
+            <div class="segmented" role="group" aria-label="Görünüm">
+              <button class="active" type="button" data-archive-view="cards" aria-pressed="true" data-content="archive.view.cards">Kart</button>
+              <button type="button" data-archive-view="table" aria-pressed="false" data-content="archive.view.table">Tablo</button>
             </div>
+            <button class="button ghost" type="button" id="archiveDownload" title="Listelenen sonucu tablo dosyası olarak indirir" data-content="archive.download" disabled>CSV indir</button>
           </div>
         </div>
       </section>
@@ -88,7 +97,8 @@
 
     <footer class="footer">
       <div class="footer-inner">
-        <span data-content="archive.footer.note">Atıf; başlık, tarih, tür, kayıt ID, kaynak, URL ve erişim tarihini içerir.</span>
+        <span data-content="archive.footer.note">Atıf; başlık, tarih, tür, kayıt no, adres ve erişim tarihini içerir.</span>
+        <a href="about.html" data-content="footer.about">Kronoloji hakkında</a>
         <span class="design-credit">Tasarım: Arif Solmaz</span>
       </div>
     </footer>

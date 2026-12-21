@@ -32,6 +32,9 @@
 .raf-page .segmented button{font:inherit;font-size:.88rem;border-radius:99px;background:none;color:var(--ink);border:0}
 .raf-page .segmented button.active{background:var(--ink);color:var(--paper)}
 .raf-page .badge{font-family:var(--sans);font-size:.74rem;font-weight:500;background:none;border:1px solid var(--rule);color:var(--muted);border-radius:99px;padding:.15rem .55rem}
+/* a record that stands for several activities, and one an editor still has to look at */
+.raf-page .badge-count{border-color:var(--ink);color:var(--ink);font-variant-numeric:tabular-nums}
+.raf-page .status-review{border-color:var(--gold);color:var(--ink);background:color-mix(in srgb,var(--gold) 22%,transparent)}
 
 /* archive results: each record with its drawing */
 .raf-page .archive-grid{display:grid;grid-template-columns:1fr;gap:0}
@@ -40,6 +43,11 @@
 .raf-page .item-title,.raf-page .item-title a{font-family:var(--serif);font-size:1.22rem;line-height:1.3;color:var(--ink);font-weight:400;text-decoration:none}
 .raf-page .item-title a:hover{text-decoration:underline;text-underline-offset:.2em;text-decoration-thickness:1px}
 .raf-page .item-description{color:var(--muted);max-width:70ch}
+/* the few very long texts: five lines in the list, the whole text on the record's page */
+.raf-page .item-card .item-title{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:5;line-clamp:5;overflow:hidden}
+.raf-page .empty-note{padding:2rem 0 1rem;max-width:60ch}
+.raf-page .empty-note p{margin:0 0 1rem;color:var(--muted)}
+.raf-page .item-breakdown{margin:.1rem 0 .2rem;max-width:70ch;font-size:.88rem;color:var(--muted)}
 .raf-page .item-card.with-art{display:grid;grid-template-columns:auto minmax(0,1fr);gap:.35rem 1.75rem;align-items:start}
 .raf-page .item-card.with-art>*:not(.card-art){grid-column:2}
 .card-art{grid-column:1;grid-row:1/span 5;display:block;width:150px;padding-top:.2rem}
@@ -54,13 +62,45 @@
 .raf-page td{border-bottom:1px solid var(--rule)}
 .raf-page td a{font-family:var(--serif);font-size:1.02rem;text-decoration:none}
 .raf-page td a:hover{text-decoration:underline}
+.raf-page td small{display:block;margin-top:.15rem;font-size:.8rem;line-height:1.35;color:var(--muted)}
+.raf-page .record-no{font-size:.82rem;font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--muted)}
+.raf-page th.num,.raf-page td.num{text-align:right;font-variant-numeric:tabular-nums}
+.raf-page td.nowrap,.raf-page .nowrap{white-space:nowrap}
+.raf-page #archiveResults td:first-child,.raf-page #dashboardTable td:first-child{min-width:7.5rem}
+.raf-page .archive-toolbar .button{min-height:var(--ctrl-h);padding:0 1rem}
+.raf-page .button:disabled{opacity:.45;cursor:default}
+
+/* filters: the lists are wide enough to show what they say ("Tüm dönemler"); between the
+   two-column and the seven-column layouts the search takes a row of its own for that */
+@media (min-width:1181px){
+  .raf-page .filters{grid-template-columns:minmax(150px,1.4fr) repeat(4,minmax(0,1.15fr)) repeat(2,minmax(0,.6fr))}
+}
+@media (min-width:961px) and (max-width:1180px){
+  .raf-page .filters{grid-template-columns:repeat(6,minmax(0,1fr))}
+  .raf-page .filters label:first-child{grid-column:1/-1}
+  .raf-page .filters select{padding:0 6px}
+}
+@media (max-width:680px){
+  .raf-page .filters{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .raf-page .filters label:first-child{grid-column:1/-1}
+}
 
 /* record page */
 .raf-page .detail-box{background:var(--paper-2);border:0;border-radius:8px;box-shadow:none}
 .raf-page .record-detail h1{font-size:clamp(1.8rem,3.6vw,2.7rem)}
+/* a long text is set smaller, whole, instead of being cut and then repeated below */
+.raf-page .record-detail h1.is-long{font-size:clamp(1.35rem,2.5vw,1.8rem);line-height:1.26;letter-spacing:0}
+.raf-page .record-detail h1.is-xlong{font-size:clamp(1.15rem,2vw,1.38rem);line-height:1.4;letter-spacing:0}
 .raf-page .note{background:var(--paper-2);border:0;border-left:3px solid var(--gold);color:var(--ink);margin:1rem 0;max-width:none;font-size:.95rem;padding:.8rem 1rem;border-radius:4px}
 .raf-page .error,.raf-page .loading{border-radius:6px}
 .raf-page .detail-list dt{color:var(--muted)}
+.raf-page .detail-box .mini-note{margin:.9rem 0 1.1rem;font-size:.88rem;font-weight:400}
+/* a record that sums up several activities: how many of which kind */
+.raf-page .record-group{margin:1.1rem 0 0;padding-top:1rem;border-top:1px solid var(--rule);font-size:.95rem}
+.raf-page .record-group p{margin:0 0 .5rem;max-width:62ch}
+.raf-page .record-group ul{list-style:none;margin:0;padding:0;max-width:30rem}
+.raf-page .record-group li{display:flex;justify-content:space-between;gap:1rem;padding:.3rem 0;border-bottom:1px solid var(--rule)}
+.raf-page .record-group li b{font-weight:600;font-variant-numeric:tabular-nums}
 #itemDetail.has-art{display:grid;grid-template-columns:minmax(0,19rem) minmax(0,1fr);gap:2.5rem;align-items:start;padding-top:2.5rem}
 #itemDetail.has-art .record-detail{grid-template-columns:1fr;margin:0}
 .item-art{margin:0;display:flex;flex-direction:column;align-items:center;gap:1rem;position:sticky;top:1.5rem}
@@ -82,11 +122,20 @@
 .raf-page .metric{background:none;border:0;box-shadow:none}
 .raf-page .metric strong{font-family:var(--serif);font-weight:400;color:var(--ink)}
 .raf-page .metric span{color:var(--muted)}
+.raf-page .metric-range strong{font-size:clamp(1rem,1.45vw,1.3rem);line-height:1.45;letter-spacing:-.01em}
+.raf-page .bar-list-value{min-width:3.3rem;text-align:right;font-variant-numeric:tabular-nums}
 .raf-page .db-panel{background:var(--paper-2);border:0;border-radius:8px}
 .raf-page .db-panel-head{border-bottom:1px solid var(--rule)}
 .raf-page .db-panel-head strong{font-family:var(--serif);font-weight:400;font-size:1.3rem}
 .raf-page .db-panel-foot{border-top:1px solid var(--rule);color:var(--muted)}
 .raf-page .bar-track,.raf-page .stacked-track{background:var(--rule)}
+.raf-page .db-count-line{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:.4rem 1.5rem;margin:1rem 0 0}
+.raf-page .db-count-line p{margin:0}
+.raf-page .db-filter-count{display:block;font-size:.95rem;white-space:normal}
+.raf-page .db-filter-count strong{font-family:var(--serif);font-weight:400;font-size:1.35rem;font-variant-numeric:lining-nums}
+.raf-page .db-unit-note{font-size:.88rem;max-width:68ch}
+.raf-page .db-count-line .button{padding:.5rem 1rem;font-size:.88rem;white-space:nowrap}
+@media (max-width:900px){.raf-page .db-count-line{grid-template-columns:minmax(0,1fr) auto}.raf-page .db-unit-note{grid-column:1/-1;grid-row:2}}
 
 /* correction form: the form is the one sheet of paper on the desk; the notes about it sit in the margin.
    style.css still carries the pre-shelf form rules (cream band, white pills, heavy captions), so
@@ -121,7 +170,9 @@
 .raf-page .correction-contact{border-top:1px solid var(--rule);padding-top:1.5rem}
 .raf-page .correction-grid>label{display:grid;gap:.4rem;min-width:0}
 .raf-page .correction-grid>.field-full{grid-column:1/-1}
-.raf-page .correction-grid>.field-id{max-width:24rem} /* an ID is short; the box says so */
+.raf-page .correction-grid>.field-id{max-width:30rem} /* a record number is short; the box says so */
+.raf-page .field-hint{font-size:.85rem;font-weight:400;line-height:1.45;color:var(--muted)}
+.raf-page .is-new-record .field-id .req{display:none} /* no record number to give for a record that is missing */
 .raf-page .correction-form label>span,.raf-page .correction-form legend{font-size:.92rem;font-weight:600;color:var(--ink);letter-spacing:0;text-transform:none}
 .raf-page .correction-form input:not([type=checkbox]):not([type=radio]),.raf-page .correction-form textarea{display:block;width:100%;font:inherit;font-size:1rem;line-height:1.45;color:var(--ink);background:var(--field);border:1px solid var(--field-line);border-radius:6px;padding:.62rem .8rem}
 .raf-page .correction-form input:not([type=checkbox]):not([type=radio]){min-height:2.75rem}
@@ -182,6 +233,68 @@
   .raf-page .contribute-intro .item-art{flex-direction:column;align-items:flex-start;gap:.75rem}
 }
 
+/* about: a page to read. One column of text at a readable measure, its contents beside it;
+   the invitation to contribute is the one loud thing on it, bound like a volume of the shelf. */
+html:has(body[data-page="about"]){scroll-padding-top:1.5rem}
+.raf-page .about-head{max-width:46rem;padding:clamp(1.5rem,5vw,3.25rem) 0 0}
+.raf-page .about-head .lead{max-width:none;font-size:1.15rem;color:var(--ink)}
+.raf-page .about-credit{margin:1.4rem 0 0;padding-top:1.1rem;border-top:1px solid var(--ink);font-family:var(--serif);font-size:1.18rem;line-height:1.45;text-wrap:pretty}
+.raf-page .about-layout{display:grid;grid-template-columns:13rem minmax(0,44rem);gap:2.5rem clamp(2rem,6vw,5rem);align-items:start;margin-top:clamp(2rem,5vw,3.25rem)}
+.raf-page .about-toc{position:sticky;top:1.5rem;font-size:.92rem}
+.raf-page .about-toc ol{list-style:none;margin:0;padding:0}
+.raf-page .about-toc>ol{border-top:1px solid var(--ink)}
+.raf-page .about-toc>ol>li{border-bottom:1px solid var(--rule)}
+.raf-page .about-toc a{display:block;padding:.5rem 0;text-decoration:none}
+.raf-page .about-toc a:hover{text-decoration:underline;text-underline-offset:.2em;text-decoration-thickness:1px}
+.raf-page .about-toc ol ol{padding:0 0 .5rem .9rem}
+.raf-page .about-toc ol ol a{padding:.16rem 0;color:var(--muted)}
+.raf-page .about-body{min-width:0}
+.raf-page .about-body>section{margin:0 0 clamp(2.5rem,5vw,3.5rem)}
+.raf-page .about-body h2{margin:0 0 .8rem;font-size:clamp(1.6rem,3vw,2rem);line-height:1.15}
+.raf-page .about-body h3{margin:2.1rem 0 .45rem;font-family:var(--sans);font-size:1.02rem;font-weight:600;line-height:1.3;color:var(--ink)}
+.raf-page .about-body p,.raf-page .about-body dd,.raf-page .about-body summary{font-size:1.03rem;line-height:1.62}
+.raf-page .about-body p{margin:0 0 .9rem}
+.raf-page .about-body a{text-decoration-thickness:1px;text-underline-offset:.2em}
+.raf-page .about-body code{font-family:"Courier Prime",ui-monospace,monospace;font-size:.98em;background:var(--paper-2);border-radius:3px;padding:.05em .35em}
+.raf-page .about-call{position:relative;border-radius:4px;padding:clamp(1.9rem,4.5vw,2.6rem) clamp(1.25rem,4vw,2.5rem);background:linear-gradient(90deg,rgba(255,255,255,.07),rgba(0,0,0,.14)),var(--b1);color:#EFE9DA}
+.raf-page .about-call::before,.raf-page .about-call::after{content:"";position:absolute;left:0;right:0;height:3px;border-top:1px solid var(--gold);border-bottom:1px solid var(--gold);opacity:.5}
+.raf-page .about-call::before{top:10px}.raf-page .about-call::after{bottom:10px}
+.raf-page .about-call h2{color:var(--gold)}
+.raf-page .about-call p{max-width:60ch}
+.raf-page .about-call :focus-visible{outline-color:var(--gold)}
+.raf-page .about-call-act{margin:1.4rem 0 0}
+.raf-page .about-call .button{display:inline-flex;align-items:center;min-height:2.75rem;padding:.55rem 1.2rem;background:#EFE9DA;border-color:#EFE9DA;color:#2A1420}
+.raf-page .about-call .button:hover{background:#fff;border-color:#fff;color:#2A1420;opacity:1}
+.raf-page .about-pages,.raf-page .about-levels{margin:0 0 1rem;border-top:1px solid var(--rule)}
+.raf-page .about-pages>div,.raf-page .about-levels>div{display:grid;grid-template-columns:9.5rem minmax(0,1fr);gap:.1rem 1.25rem;padding:.75rem 0;border-bottom:1px solid var(--rule)}
+.raf-page .about-pages dt,.raf-page .about-levels dt{font-weight:600}
+.raf-page .about-pages dt a{font-family:var(--serif);font-size:1.2rem;font-weight:400}
+.raf-page .about-pages dd,.raf-page .about-levels dd{margin:0;grid-column:2}
+.raf-page .about-levels .about-count{font-size:.9rem;color:var(--muted);font-variant-numeric:tabular-nums}
+.raf-page .about-cite{padding:.85rem 1rem;border-left:3px solid var(--gold);border-radius:4px;background:var(--paper-2);font-size:.95rem;overflow-wrap:anywhere}
+.raf-page .about-codes{margin:0 0 1rem;border-top:1px solid var(--rule);border-bottom:1px solid var(--rule)}
+.raf-page .about-codes summary{padding:.7rem 0;cursor:pointer;font-weight:600}
+.raf-page .about-codes table{min-width:0;margin-bottom:.75rem}
+.raf-page .about-codes th,.raf-page .about-codes td{padding:.4rem .75rem .4rem 0;font-size:.9rem}
+.raf-page .about-arts{display:flex;flex-wrap:wrap;align-items:flex-end;gap:1.5rem 1.75rem;margin:1.25rem 0 .5rem}
+.raf-page .about-arts .about-art{display:flex;flex-direction:column;align-items:flex-start;gap:.5rem;text-decoration:none}
+.raf-page .about-arts .art{zoom:.62}
+.raf-page .about-arts .about-art-name{font-size:.8rem;color:var(--muted)}
+.raf-page .about-arts .about-art:hover .about-art-name{color:var(--ink);text-decoration:underline;text-underline-offset:.2em;text-decoration-thickness:1px}
+/* read out, not shown: which record the sample drawing opens */
+.raf-page .about-sr{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+@media (max-width:900px){
+  .raf-page .about-layout{grid-template-columns:minmax(0,1fr);gap:1.75rem}
+  .raf-page .about-toc{position:static}
+  .raf-page .about-toc ol ol{display:none}
+  .raf-page .about-toc>ol{display:flex;flex-wrap:wrap;gap:0 1.25rem;border-bottom:1px solid var(--rule)}
+  .raf-page .about-toc>ol>li{border:0}
+}
+@media (max-width:560px){
+  .raf-page .about-pages>div,.raf-page .about-levels>div{grid-template-columns:minmax(0,1fr)}
+  .raf-page .about-pages dd,.raf-page .about-levels dd{grid-column:1}
+}
+
 /* footer */
 .raf-page .footer{background:none;border-top:1px solid var(--rule);color:var(--muted);margin-top:3rem;padding:0;font-size:.88rem}
 .raf-page .footer-inner{max-width:1180px;padding:1.5rem clamp(1rem,4vw,2.5rem)}
@@ -214,7 +327,15 @@
 .raf-page .detail-list dt{text-transform:none;letter-spacing:0;font-weight:500;font-size:.85rem}
 #itemDetail.has-art{grid-template-columns:minmax(0,21rem) minmax(0,1fr)}
 .item-art>.a-ticket,.item-art>.a-folder,.item-art>a>.a-ticket,.item-art>a>.a-folder{zoom:1.15}
-.raf-page .db-metrics-strip #dashboardMetrics{max-width:1180px!important;margin:0 auto!important;padding:0 clamp(1rem,4vw,2.5rem)!important;box-sizing:border-box}
+.raf-page .db-metrics-strip #dashboardMetrics{max-width:1180px!important;margin:0 auto!important;padding:0 clamp(1rem,4vw,2.5rem)!important;box-sizing:border-box;grid-template-columns:repeat(8,minmax(0,1fr))}
+/* eight figures: one row, two rows of four, or four rows of two; never seven and one */
+@media (max-width:1100px){
+  .raf-page .db-metrics-strip #dashboardMetrics{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .raf-page .db-metrics-strip .metric:nth-child(4n){border-right:0}
+}
+@media (max-width:680px){
+  .raf-page .db-metrics-strip #dashboardMetrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
 @media (max-width:720px){
   .item-art>.a-ticket,.item-art>.a-folder{zoom:1}
 }
