@@ -1,4 +1,9 @@
 const DATA_URL = "assets/data/chronology_public.json";
+// A copy of the live data that the hourly site build saves next to the pages
+// (tools/refresh_chronology_snapshot.mjs). With it a record is shown at once instead of
+// after the live response. DATA_URL stays: it is the fallback, and the table that maps
+// old record IDs (TV00021) to today's records.
+const SNAPSHOT_URL = "assets/data/chronology_snapshot.json";
 const CONTENT_URL = "assets/data/site_content.json";
 
 const KIND_LABELS = {
@@ -153,10 +158,14 @@ let archiveView = "cards";
 let currentPage = "";
 let liveRefreshAttempted = false;
 let staticAliasRecords = [];
+let staticAliasRows = null;
+let snapshotContent = {};
+let liveRequest = null;
 let retiredRecords = new Map();
 
 document.addEventListener("DOMContentLoaded", () => {
   markCurrentNav();
+  if (getLiveSource()) requestLiveData();
   boot().catch((error) => {
     document.querySelector("main")?.insertAdjacentHTML(
       "afterbegin",
@@ -169,7 +178,7 @@ async function boot() {
   currentPage = document.body.dataset.page;
   const [records, content] = await Promise.all([loadData(), loadSiteContent()]);
   allRecords = records;
-  siteContent = content;
+  siteContent = { ...content, ...snapshotContent };
   applySiteContent();
   if (currentPage === "home") initHome();
   if (currentPage === "timeline") initTimeline();
@@ -182,28 +191,62 @@ async function boot() {
 
 async function loadData() {
   const staticSource = { label: "static", url: DATA_URL, options: {} };
-  const liveSource = getLiveSource();
-  const sources = [staticSource, liveSource].filter(Boolean);
-
-  let lastError;
-  for (const source of sources) {
-    try {
-      const rows = await loadRowsFromSource(source);
-      let records = normalizeRows(rows);
-      if (source.label === "static") {
-        staticAliasRecords = records;
-      }
-      if (source.label === "live") {
-        records = attachStaticAliases(records, staticAliasRecords);
-      }
-      window.TVK_CHRONOLOGY_DATA_SOURCE = source.label;
-      return records;
-    } catch (error) {
-      lastError = error;
+  const snapshotSource = { label: "snapshot", url: SNAPSHOT_URL, options: {} };
+  let staticError;
+  // The two files arrive together. The snapshot can be missing or empty (a build that
+  // could not reach the live data); the page then starts from the checked-in file, as it
+  // did before the snapshot existed.
+  const [staticRows, snapshotPayload] = await Promise.all([
+    loadRowsFromSource(staticSource).catch((error) => {
+      staticError = error;
       console.warn("Chronology data source failed", error);
-    }
+      return null;
+    }),
+    fetchPayload(snapshotSource).catch(() => null),
+  ]);
+  staticAliasRows = staticRows;
+
+  const snapshotRows = extractRows(snapshotPayload);
+  if (Array.isArray(snapshotRows) && snapshotRows.length) {
+    rememberRetiredRecords(snapshotPayload);
+    if (snapshotPayload.content) snapshotContent = extractContent(snapshotPayload);
+    window.TVK_CHRONOLOGY_DATA_SOURCE = "snapshot";
+    // Old record IDs are matched to these records when the live data arrives; doing it
+    // here as well would hold the first drawing back by about a second.
+    return normalizeRows(snapshotRows);
   }
-  throw lastError || new Error("No chronology data source available");
+  if (staticRows) {
+    window.TVK_CHRONOLOGY_DATA_SOURCE = "static";
+    return staticAliases();
+  }
+  if (!getLiveSource()) throw staticError || new Error("No chronology data source available");
+  const payload = await requestLiveData();
+  rememberRetiredRecords(payload);
+  const rows = extractRows(payload);
+  if (!Array.isArray(rows)) throw new Error("live: response does not contain a record array");
+  window.TVK_CHRONOLOGY_DATA_SOURCE = "live";
+  return attachStaticAliases(normalizeRows(rows), staticAliases());
+}
+
+// The checked-in records, prepared on first use: when the page starts from the snapshot
+// they are only needed for an old link, or later, when the live data arrives.
+function staticAliases() {
+  if (staticAliasRows) {
+    staticAliasRecords = normalizeRows(staticAliasRows);
+    staticAliasRows = null;
+  }
+  return staticAliasRecords;
+}
+
+// The live request is sent once, as soon as the page starts, and shared by whoever needs
+// its answer. It used to be sent only after the checked-in data had been read and drawn.
+function requestLiveData() {
+  if (!liveRequest) {
+    const liveSource = getLiveSource();
+    liveRequest = liveSource ? fetchPayload(liveSource) : Promise.reject(new Error("No live chronology source configured"));
+    liveRequest.catch(() => {}); // a failure is reported where the answer is awaited
+  }
+  return liveRequest;
 }
 
 async function loadRowsFromSource(source) {
@@ -259,17 +302,16 @@ async function fetchWithTimeout(url, options = {}, timeoutMs = 0) {
 }
 
 async function refreshLiveDataInBackground() {
-  const liveSource = getLiveSource();
-  if (!liveSource || window.TVK_CHRONOLOGY_DATA_SOURCE === "live") return;
+  if (!getLiveSource() || window.TVK_CHRONOLOGY_DATA_SOURCE === "live") return;
   liveRefreshAttempted = true;
   try {
-    const payload = await fetchPayload(liveSource);
+    const payload = await requestLiveData();
     rememberRetiredRecords(payload);
     const rows = extractRows(payload);
     if (!Array.isArray(rows)) {
       throw new Error("live: response does not contain a record array");
     }
-    allRecords = attachStaticAliases(normalizeRows(rows), staticAliasRecords);
+    allRecords = attachStaticAliases(normalizeRows(rows), staticAliases());
     const liveContent = extractContent(payload);
     if (Object.keys(liveContent).length) {
       siteContent = { ...siteContent, ...liveContent };
@@ -432,7 +474,10 @@ function normalizeRecordId(value) {
 function findRecordById(id) {
   const normalizedId = normalizeRecordId(id);
   if (!normalizedId) return null;
-  return allRecords.find((row) => (row._aliases || recordAliases(row)).includes(normalizedId)) || null;
+  const matches = (row) => (row._aliases || recordAliases(row)).includes(normalizedId);
+  // Until the live data arrives the snapshot's records do not carry their old IDs yet, so
+  // an old link (TV00021) is answered from the checked-in file, as it always was.
+  return allRecords.find(matches) || (window.TVK_CHRONOLOGY_DATA_SOURCE === "snapshot" ? staticAliases().find(matches) : null) || null;
 }
 
 // Old static IDs (e.g. TV00001) come from an earlier export whose sheet rows no

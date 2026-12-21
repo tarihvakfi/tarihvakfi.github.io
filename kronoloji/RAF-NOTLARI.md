@@ -68,9 +68,17 @@ notlar formun altına iner.
 ## Veri
 
 Sayfa, sitenin geri kalanıyla aynı kaynakları okur: önce
-`assets/data/chronology_public.json`, ardından arka planda `config.js` içindeki
+`assets/data/chronology_snapshot.json` (canlı verinin kopyası), o boşsa
+`assets/data/chronology_public.json`; ardından arka planda `config.js` içindeki
 canlı Apps Script adresi. Sütunlar ada göre okunur; editörlerin satır ve sütun
 eklemesi, silmesi sayfayı bozmaz.
+
+`chronology_snapshot.json` depoda bilerek boştur. Saatlik yayın sırasında
+`tools/refresh_chronology_snapshot.mjs` canlı veriyi indirip bu dosyaya yazar; dosya
+depoya işlenmez. Böylece kayıt sayfası, birkaç saniye süren canlı yanıtı beklemeden
+açılır. Canlı uç yanıt vermezse boş dosya yayımlanır ve sayfalar eskisi gibi canlı
+veriyi bekler. `chronology_public.json` silinmemeli: eski kayıt kimliklerini (TV00021)
+bugünkü kayıtlara eşleyen tablo odur.
 
 Yayına çıkmadan önce sayfada şu temizlik yapılır (kaynak tablo değişmez):
 
