@@ -8,7 +8,7 @@ Menüde dört sayfa var:
   kaydın çizimi görünür.
 - `dashboard.html`: **Görsel Özet**. Faaliyet sayıları ve grafikler.
 - `about.html`: **Hakkında**. Kronolojinin nasıl hazırlandığı, sitenin kullanımı, kayıtların
-  nasıl okunacağı, hazırlayanlar ve katkı çağrısı. Metin sayfanın içindedir; cümlelerdeki
+  nasıl okunacağı, katkı verenler ve katkı çağrısı. Metin sayfanın içindedir; cümlelerdeki
   sayılar (kayıt, faaliyet, tarih kesinliği) ve kod tablosu ziyaretçinin o an gördüğü
   veriden hesaplanır (`site.js`: `initAbout`), elle güncellenmez.
 
