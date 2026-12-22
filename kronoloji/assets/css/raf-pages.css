@@ -67,7 +67,6 @@
 .raf-page th.num,.raf-page td.num{text-align:right;font-variant-numeric:tabular-nums}
 .raf-page td.nowrap,.raf-page .nowrap{white-space:nowrap}
 .raf-page #archiveResults td:first-child,.raf-page #dashboardTable td:first-child{min-width:7.5rem}
-.raf-page .archive-toolbar .button{min-height:var(--ctrl-h);padding:0 1rem}
 .raf-page .button:disabled{opacity:.45;cursor:default}
 
 /* filters: the lists are wide enough to show what they say ("Tüm dönemler"); between the

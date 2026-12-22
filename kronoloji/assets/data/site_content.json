@@ -105,7 +105,6 @@
   "archive.empty.text": "Aramayı kısaltmayı ya da bir süzgeci kaldırmayı deneyin. Arama, yazdığınız sözcüklerin hepsini içeren kayıtları bulur.",
   "archive.empty.clear": "Aramayı ve süzgeçleri temizle",
   "archive.result_activities": "Bunlar tabloda {rows} faaliyet satırıdır.",
-  "archive.download": "CSV indir",
   "archive.footer.note": "Atıf; başlık, tarih, tür, kayıt no, adres ve erişim tarihini içerir.",
   "dashboard.meta.title": "Görsel Özet | Tarih Vakfı Dijital Kronolojisi",
   "dashboard.hero.eyebrow": "Görsel analiz",
