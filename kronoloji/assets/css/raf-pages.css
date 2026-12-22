@@ -270,6 +270,8 @@ html:has(body[data-page="about"]){scroll-padding-top:1.5rem}
 .raf-page .about-pages dt a{font-family:var(--serif);font-size:1.2rem;font-weight:400}
 .raf-page .about-pages dd,.raf-page .about-levels dd{margin:0;grid-column:2}
 .raf-page .about-levels .about-count{font-size:.9rem;color:var(--muted);font-variant-numeric:tabular-nums}
+.raf-page .about-codes .table-wrap{margin-inline:0}
+.raf-page .about-periods{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr));gap:.45rem 1rem;font-variant-numeric:tabular-nums}
 .raf-page .about-cite{padding:.85rem 1rem;border-left:3px solid var(--gold);border-radius:4px;background:var(--paper-2);font-size:.95rem;overflow-wrap:anywhere}
 .raf-page .about-codes{margin:0 0 1rem;border-top:1px solid var(--rule);border-bottom:1px solid var(--rule)}
 .raf-page .about-codes summary{padding:.7rem 0;cursor:pointer;font-weight:600}
