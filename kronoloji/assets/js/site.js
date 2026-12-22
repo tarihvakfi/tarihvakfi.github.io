@@ -162,6 +162,8 @@ const LEGACY_CONTENT_GUARDS = {
   "archive.hero.lead": ["doğrulama durumu ile"],
   "archive.result_count": ["{start}-{end} arası gösteriliyor"],
   "citation.format": ["kayıt {id}, erişim tarihi", "kaynak: {source}"],
+  "record.copy_citation": ["Atıfı kopyala"],
+  "home.use.archive.text": ["atıfı kopyalanabilir"],
   "filters.all_activity_codes": ["Tüm faaliyet kodları"],
   "contribute.form.text": ["Google Form bağlantısı kesinleştiğinde", "kayıt ID'si ve başlık"],
   "contribute.hero.lead": ["kayıt ID'siyle birlikte toplanmalıdır"],
@@ -937,7 +939,7 @@ function initItem() {
           ${detailRow(contentText("item.field.table_place", "Çalışma tablosundaki yeri"), tablePlace(record, rows))}
         </dl>
         <p class="mini-note"><a href="about.html#duzen">${escapeHtml(contentText("item.fields_help", "Bu alanlar ne anlama geliyor?"))}</a></p>
-        <button class="button" type="button" data-copy="${escapeAttr(citation)}">${escapeHtml(contentText("record.copy_citation", "Atıfı kopyala"))}</button>
+        <button class="button" type="button" data-copy="${escapeAttr(citation)}">${escapeHtml(contentText("record.copy_citation", "Atfı kopyala"))}</button>
         <p class="copy-status" id="copyStatus" role="status"></p>
         <p><a href="${escapeAttr(correctionUrl(record))}">${escapeHtml(contentText("item.suggest_correction", "Bu kayıt için düzeltme öner"))}</a></p>
       </aside>
@@ -967,11 +969,19 @@ function initAbout() {
   const rows = allRecords;
   if (!rows.length) return;
   const entries = groupRows(rows);
-  const repeated = entries.filter((entry) => entry.length > 1).sort((a, b) => b.length - a.length);
+  const repeated = entries.filter((entry) => entry.length > 1);
   const precision = countBy(rows, (row) => row._precision);
   const [minYear, maxYear] = getYearRange(rows);
   const first = sortRecords(rows)[0];
-  const largest = repeated[0];
+  // The example in the text describes one panel and one exhibition. Only show it
+  // while those two activities share a record, including in the older static data.
+  const example = repeated.find((group) =>
+    group.length === 2 &&
+    group.some((row) => row.id === "tvk-05-0271-eve" || row.id === "TV01366") &&
+    group[0]._text.includes("Sınırları Aşmak") &&
+    group.some((row) => row.activity_code_base === "PAN" || row.category === "Panel") &&
+    group.some((row) => row.activity_code_base === "SER" || row.category === "Sergi")
+  );
   const stats = {
     records: formatCount(entries.length),
     activities: formatCount(rows.length),
@@ -981,19 +991,16 @@ function initAbout() {
     month: precision.month ? formatCount(precision.month) : "",
     approx: precision.approx ? formatCount(precision.approx) : "",
     review: rows.some((row) => row._review) ? formatCount(rows.filter((row) => row._review).length) : "",
-    repeated: formatCount(repeated.length),
+    repeated: repeated.length ? formatCount(repeated.length) : "",
     first_date: first ? first.date_display || first.year : "",
-    first_title: first ? first.title : "",
-    largest_count: largest ? formatCount(largest.length) : "",
-    largest_date: largest ? largest[0].date_display || largest[0].year : "",
-    largest_title: largest ? shortText(titleParts(largest[0]).title, 90) : "",
+    example_date: example ? (window.TVKArt?.fixLabel?.(example[0].date_display) || example[0].date_display) : "",
     citation: first ? makeCitation(first) : "",
   };
   document.querySelectorAll("[data-stat]").forEach((element) => {
     const value = stats[element.dataset.stat];
     if (value !== undefined && value !== "") element.textContent = value;
   });
-  const links = { first, largest: largest && largest[0] };
+  const links = { first, example: example && example[0] };
   document.querySelectorAll("[data-stat-link]").forEach((element) => {
     const row = links[element.dataset.statLink];
     if (row) element.setAttribute("href", `item.html?id=${encodeURIComponent(row.id)}`);
@@ -1550,7 +1557,7 @@ function renderItemCardWithActions(entry) {
       ${rows.length > 1 ? `<p class="item-breakdown">${escapeHtml(breakdownText(rows))}</p>` : ""}
       <div class="hero-actions">
         <a class="button secondary" href="item.html?id=${encodeURIComponent(row.id)}">${escapeHtml(contentText("record.open", "Kaydı aç"))}</a>
-        <button class="button ghost" type="button" data-copy="${escapeAttr(makeCitation(row))}">${escapeHtml(contentText("record.copy_citation", "Atıfı kopyala"))}</button>
+        <button class="button ghost" type="button" data-copy="${escapeAttr(makeCitation(row))}">${escapeHtml(contentText("record.copy_citation", "Atfı kopyala"))}</button>
       </div>
     </article>
   `;
