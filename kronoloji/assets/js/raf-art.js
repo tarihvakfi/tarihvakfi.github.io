@@ -4,7 +4,7 @@
 'use strict';
 const KINDS = ['event','publication','project','organizational','other'];
 /* the same four names on every page (site.js: KIND_LABELS) */
-const KL = {event:'Etkinlik',publication:'Yayın',project:'Proje',organizational:'Örgütsel iş',other:'Diğer'};
+const KL = {event:'Etkinlik',publication:'Yayın',project:'Proje',organizational:'Kurumsal gelişme',other:'Diğer'};
 const ST = ['verified','uncertain_date','needs_review','uncertain_category','other'];
 /* What the table knows about a record is said in two separate things (site.js says the same):
    how exactly its date is known, and whether an editor still has to look at it. The sheet's
