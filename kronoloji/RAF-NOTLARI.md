@@ -153,7 +153,7 @@ fonksiyonlarındadır. Arşiv, Görsel Özet ve kayıt sayfası (`site.js`) tekr
 aynı biçimde tek kayıtta toplar ve uzun metni başlık ile not olarak aynı yerden böler
 (`splitNote`); tarih biçimi ve kategori temizliği ise yalnızca ön sayfadadır.
 
-`chronology_public.json` Eylül 2026 dışa aktarımından kalmadır; yedek olarak ve eski kayıt
+`chronology_public.json` Haziran 2026 dışa aktarımından kalmadır; yedek olarak ve eski kayıt
 numaralarını (TV00021) bugünkü kayıtlara eşlemek için kullanılır. Aynı aktarımın CSV
 dosyaları (`chronology_public.csv` ve üç özet dosyası) hiçbir sayfada kullanılmıyordu ve
 adresi bilinince indirilebildiği için Aralık 2026'da depodan kaldırıldı.
