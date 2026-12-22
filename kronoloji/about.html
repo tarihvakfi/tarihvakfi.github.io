@@ -18,7 +18,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,400;6..72,500;6..72,600&family=Instrument+Sans:wght@400;500;600&family=Archivo:wdth,wght@62..100,500..900&family=Courier+Prime&family=Caveat:wght@500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="assets/css/raf.css">
-<link rel="stylesheet" href="assets/css/raf-pages.css">
+<link rel="stylesheet" href="assets/css/raf-pages.css?v=mobile-toc">
   </head>
   <body data-page="about" class="raf-page">
     <a class="skip" href="#main">İçeriğe geç</a>
@@ -32,6 +32,24 @@
     <main class="page-shell about" id="main">
       <header class="about-head">
         <h1>Hakkında</h1>
+        <details class="mobile-toc">
+          <summary>
+            <svg class="toc-index" width="19" height="19" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true">
+              <path d="M2 4.5h.5M2 10h.5M2 15.5h.5M6.5 4.5H18M6.5 10H18M6.5 15.5H18"/>
+            </svg>
+            Bu sayfada
+            <svg class="toc-angle" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+              <path d="m5 8 5 5 5-5"/>
+            </svg>
+          </summary>
+          <nav aria-label="Sayfa bölümleri">
+            <a href="#katki">Kronolojiye katkıda bulunma</a>
+            <a href="#site">Sitenin bölümleri</a>
+            <a href="#kullanim">Kullanım rehberi</a>
+            <a href="#duzen">Kronoloji nasıl hazırlanıyor?</a>
+            <a href="#english" lang="en">In English</a>
+          </nav>
+        </details>
         <p class="lead">Tarih Vakfı Dijital Kronolojisi, Vakfın yayınlarını, etkinliklerini, projelerini ve kurumsal gelişmelerini tarih sırasıyla bir araya getiriyor. <span data-stat-if="records" hidden>Kronolojide <span class="nowrap"><span data-stat="year_from"></span>–<span data-stat="year_to"></span></span> yıllarına ait <span data-stat="records"></span> kayıt bulunuyor.</span></p>
         <p data-stat-if="first_date" hidden>Tarih Vakfı 1991’de kuruldu. Kronolojinin <a href="archive.html" data-stat-link="first"><span class="nowrap" data-stat="first_date"></span> tarihli ilk kaydı</a> ise Vakfın kuruluş hazırlıklarına ait.</p>
         <p class="about-credit">Tarih Vakfının yürüttüğü kronoloji çalışmasına Orhan Silier öncülük ediyor. Neslihan Erkan, Çiğdem Külçür ve Arif Solmaz da çalışmaya katkıda bulunuyor.</p>
@@ -206,7 +224,7 @@
     </footer>
 
     <script src="assets/js/config.js"></script>
-    <script src="assets/js/site.js"></script>
+    <script src="assets/js/site.js?v=mobile-toc"></script>
 <script src="assets/js/raf-art.js"></script>
   </body>
 </html>

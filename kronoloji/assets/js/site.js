@@ -194,6 +194,7 @@ let groupIndex = null; // rows that share one text and date, by group key (see g
 
 document.addEventListener("DOMContentLoaded", () => {
   markCurrentNav();
+  if (document.body.dataset.page === "about") initAboutMenu();
   if (getLiveSource()) requestLiveData();
   boot().catch((error) => {
     // the about page is text that needs no data; only its figures and the code list stay empty
@@ -961,6 +962,22 @@ function setPageDescription(text) {
   const value = trimText(compactText(text), 200);
   document.querySelectorAll('meta[name="description"], meta[property="og:description"]').forEach((meta) => meta.setAttribute("content", value));
   document.querySelector('meta[property="og:title"]')?.setAttribute("content", document.title);
+}
+
+function initAboutMenu() {
+  const mobileToc = document.querySelector(".mobile-toc");
+  if (!mobileToc) return;
+  mobileToc.addEventListener("click", (event) => {
+    const link = event.target.closest('a[href^="#"]');
+    if (!link || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    mobileToc.open = false;
+  });
+  mobileToc.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && mobileToc.open) {
+      mobileToc.open = false;
+      mobileToc.querySelector("summary").focus();
+    }
+  });
 }
 
 // The about page explains how the chronology is kept; the figures in its sentences are
