@@ -9,7 +9,7 @@ const CONTENT_URL = "assets/data/site_content.json";
 const KIND_LABELS = {
   event: "Etkinlik",
   publication: "Yayın",
-  organizational: "Örgütsel iş",
+  organizational: "Kurumsal gelişme",
   project: "Proje",
   chronology: "Kronoloji",
   unknown: "Belirsiz",
@@ -167,6 +167,8 @@ const LEGACY_CONTENT_GUARDS = {
   "contribute.hero.lead": ["kayıt ID'siyle birlikte toplanmalıdır"],
   "contribute.footer.archive": ["Kayıt ID bulmak"],
   "contribute.email.text": ["kayıt ID, önerilen düzeltme"],
+  "metrics.organizational": ["Örgütsel iş"],
+  "dashboard.hero.lead": ["örgütsel işler"],
   "dashboard.chart.year.title": ["kayıt yoğunluğu"],
   "dashboard.chart.year.text": ["toplam kayıt hacmini"],
   "dashboard.chart.period.text": ["projeler, BBM ve diğer"],
@@ -1237,7 +1239,7 @@ function renderMetrics(targetId, records) {
     [contentText("metrics.year_range", "Yıl aralığı"), minYear && maxYear ? `${minYear}–${maxYear}` : "–"],
     [contentText("metrics.events", "Etkinlik"), formatCount(counts.event)],
     [contentText("metrics.publications", "Yayın"), formatCount(counts.publication)],
-    [contentText("metrics.organizational", "Örgütsel iş"), formatCount(counts.organizational)],
+    [contentText("metrics.organizational", "Kurumsal gelişme"), formatCount(counts.organizational)],
     [contentText("metrics.projects", "Proje"), formatCount(counts.project)],
     [contentText("metrics.needs_review", "İnceleme bekleyen"), formatCount(records.filter((row) => row._review).length)],
   ];
