@@ -734,7 +734,6 @@ function initArchive() {
       renderArchive();
     });
   });
-  document.getElementById("archiveDownload")?.addEventListener("click", downloadArchiveCsv);
   renderArchive();
   restoreScroll();
 }
@@ -1340,8 +1339,6 @@ function renderArchive() {
   const start = (archivePage - 1) * PAGE_SIZE;
   const visible = entries.slice(start, start + PAGE_SIZE);
   setText("archiveCount", resultCountText(entries.length, rows.length, start));
-  const download = document.getElementById("archiveDownload");
-  if (download) download.disabled = !rows.length;
   writeUrlState("archive");
   const target = document.getElementById("archiveResults");
   if (!target) return;
@@ -1392,50 +1389,6 @@ function resultCountText(entryCount, rowCount, start) {
       ? contentFormat("archive.result_count", values, "{count} kayıt bulundu; {start}–{end} arası gösteriliyor.")
       : contentFormat("archive.result_all", values, "{count} kayıt bulundu.");
   return rowCount === entryCount ? found : `${found} ${contentFormat("archive.result_activities", values, "Bunlar tabloda {rows} faaliyet satırıdır.")}`;
-}
-
-// The current result as a file: one line for each table row (activity), so the figures can
-// be counted again. Semicolons and a byte order mark, which is what Excel opens unasked.
-function downloadArchiveCsv() {
-  const rows = archiveRows();
-  if (!rows.length) return;
-  const header = ["Kayıt no", "Tarih", "Başlangıç", "Bitiş", "Yıl", "Metin", "Tür", "Faaliyet kodu", "Faaliyet türü", "Faaliyet grubu", "Dönem", "Tarih kesinliği", "İnceleme", "Aynı metinli satır", "Adres"];
-  const lines = rows.map((row) => [
-    row.id,
-    row.date_display || row.year || "",
-    row.start_date || "",
-    row.end_date || "",
-    row.year || "",
-    row._text || row.title || "",
-    KIND_LABELS[row.item_kind] || row.item_kind || "",
-    row.activity_code || "",
-    row.activity_label || "",
-    row.activity_group || "",
-    row.period || "",
-    PRECISION_LABELS[row._precision] || "",
-    REVIEW_LABELS[row._review] || "",
-    rowsOfRecord(row).length,
-    itemUrl(row),
-  ]);
-  const csv = `\uFEFF${[header, ...lines].map((cells) => cells.map(csvCell).join(";")).join("\r\n")}\r\n`;
-  const link = document.createElement("a");
-  link.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
-  link.download = `tarih-vakfi-kronoloji-${new Date().toISOString().slice(0, 10)}.csv`;
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  window.setTimeout(() => URL.revokeObjectURL(link.href), 1000);
-}
-
-function csvCell(value) {
-  let text = String(value ?? "").replace(/\r?\n/g, " ");
-  // a cell that starts like a formula is kept as text by spreadsheet programs
-  if (/^[=+\-@]/.test(text)) text = `'${text}`;
-  return /[";]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
-}
-
-function itemUrl(row) {
-  return new URL(`item.html?id=${encodeURIComponent(row.id)}`, window.location.href).href;
 }
 
 function renderDashboard() {

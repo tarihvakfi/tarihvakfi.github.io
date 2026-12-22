@@ -4,7 +4,7 @@ Menüde dört sayfa var:
 
 - `index.html`: **Kronoloji**, sitenin ön sayfası. Yıllar raftaki ciltler olarak; seçilen
   yılın kayıtları çizimleriyle, "Bugün, geçmiş yıllarda" ve "Yedi dönemden yedi iz".
-- `archive.html`: **Arşiv**. Arama, süzme, atıf ve sonucu CSV olarak indirme; kartlarda
+- `archive.html`: **Arşiv**. Arama, süzme ve atıf; kartlarda
   kaydın çizimi görünür.
 - `dashboard.html`: **Görsel Özet**. Faaliyet sayıları ve grafikler.
 - `about.html`: **Hakkında**. Kronolojinin nasıl hazırlandığı, sitenin kullanımı, kayıtların
@@ -95,7 +95,7 @@ içindedir.
   sayısı kadar tekrar eder; her satırın kendi faaliyet kodu vardır ("…Toplam 129 Etkinlik…"
   129 satırdır). Aynı yıl, tarih ve metni taşıyan satırlar tek **kayıt** olarak listelenir
   (ön sayfa, Arşiv, Görsel Özet tablosu) ve kaç **faaliyet** olduğu yanında yazar. Sayılar
-  (Görsel Özet, CSV) faaliyetleri, yani tablo satırlarını sayar. Hangi satırların tek kayıt
+  (Görsel Özet) faaliyetleri, yani tablo satırlarını sayar. Hangi satırların tek kayıt
   olduğuna tek bir yerde karar verilir: `raf-art.js` içindeki `recordKey` (yıl, gösterilen
   tarih ve metnin tamamı); `site.js` aynı anahtarı oradan alır.
 - **Uzun metinler.** Sunucunun `title` alanı 140 karakterde kesilir. Sayfalar kesik başlığı
@@ -153,9 +153,13 @@ fonksiyonlarındadır. Arşiv, Görsel Özet ve kayıt sayfası (`site.js`) tekr
 aynı biçimde tek kayıtta toplar ve uzun metni başlık ile not olarak aynı yerden böler
 (`splitNote`); tarih biçimi ve kategori temizliği ise yalnızca ön sayfadadır.
 
-Depodaki `assets/data/*.csv` dosyaları ve `chronology_public.json` Eylül 2026 dışa
-aktarımından kalmadır; hiçbir sayfa CSV dosyalarına bağlantı vermez. Arşiv'deki "CSV
-indir" düğmesi dosyayı o an tarayıcıda, gösterilen veriden üretir.
+`chronology_public.json` Eylül 2026 dışa aktarımından kalmadır; yedek olarak ve eski kayıt
+numaralarını (TV00021) bugünkü kayıtlara eşlemek için kullanılır. Aynı aktarımın CSV
+dosyaları (`chronology_public.csv` ve üç özet dosyası) hiçbir sayfada kullanılmıyordu ve
+adresi bilinince indirilebildiği için Aralık 2026'da depodan kaldırıldı.
+
+Sitede toplu indirme yoktur. Çalışma tablosu yalnızca kronoloji ekibine açıktır; Arşiv'e
+eklenen "CSV indir" düğmesi bu yüzden Aralık 2026'da kaldırıldı ve yeniden eklenmemelidir.
 
 Bir kaydın neye çizileceğine faaliyet kodu karar verir; kod ile faaliyet grubu
 çeliştiğinde grup esas alınır. Örneğin kodu boş kalan toplantılar `site.js` ve Apps
