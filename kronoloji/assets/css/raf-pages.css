@@ -421,3 +421,17 @@ html:has(body[data-page="about"]){scroll-padding-top:1.5rem}
 .raf-page #dashboardPagination{display:flex;flex-wrap:wrap;gap:.3rem 1rem;align-items:baseline;justify-content:space-between;font-size:.92rem}
 .raf-page #dashboardPagination a{color:var(--ink);font-weight:600}
 .raf-page .db-grid-2{align-items:start}
+
+/* visual summary: year by month */
+.raf-page .db-toggle{display:inline-flex;border:1px solid var(--rule);border-radius:6px;overflow:hidden;align-self:center}
+.raf-page .db-toggle button{appearance:none;border:0;background:none;color:var(--muted);font:500 .85rem var(--sans);padding:.45rem .85rem;cursor:pointer}
+.raf-page .db-toggle button+button{border-left:1px solid var(--rule)}
+.raf-page .db-toggle button[aria-pressed="true"]{background:var(--ink);color:var(--paper)}
+.raf-page .db-toggle button:focus-visible{outline:2px solid var(--ink);outline-offset:-2px}
+.raf-page svg.month-chart{max-width:none}
+.raf-page svg .month-empty{fill:var(--paper);stroke:var(--rule)}
+.raf-page svg .month-cell{outline:0}
+.raf-page svg .month-cell:hover rect,.raf-page svg a.month-cell:focus-visible rect{stroke:var(--ink);stroke-width:1.5}
+.raf-page .legend .month-empty-swatch{background:var(--paper);box-shadow:inset 0 0 0 1px var(--rule)}
+.raf-page .month-chip{display:inline-flex;align-items:baseline;gap:.5rem;margin-left:.6rem;padding:.15rem .6rem;border:1px solid var(--rule);border-radius:999px;font-size:.88rem;white-space:nowrap}
+.raf-page .month-chip button{appearance:none;border:0;background:none;padding:0;font:inherit;color:var(--ink);text-decoration:underline;text-underline-offset:2px;cursor:pointer}

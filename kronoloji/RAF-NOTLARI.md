@@ -242,3 +242,4 @@ python3 -m http.server
 - Yıl grafiği her genişlikte bütün yılları yan yana gösterir; ekseni yuvarlak sayılarla bölünür (`niceTicks`).
 - “Seçili kayıtlardan” tablosu ilk on kaydı gösterir; tümü için Arşiv’e bağlanır. Sayfa başındaki büyük sayı kaldırıldı.
 - Panel altlarındaki cümleler (en yoğun yıl, en yoğun dönem) veriden üretilir; Site Metinleri’ndeki `dashboard.chart.*.subtitle` anahtarları artık kullanılmıyor.
+- Yıl–ay ısı haritası (`renderMonthChart`): her kutu bir ay; “Tümü / Yayınlar hariç” düğmesiyle iki sayım. Telefonda yıllar aşağı doğru dizilir. Kutuya tıklayınca Arşiv `?month=1997-09` ile o aya daralır; Arşiv’de “bütün aylar” ile kaldırılır.

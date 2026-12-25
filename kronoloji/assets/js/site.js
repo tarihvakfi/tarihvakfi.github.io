@@ -182,6 +182,10 @@ let allRecords = [];
 let siteContent = {};
 let archivePage = 1;
 let dashboardPage = 1;
+// a single month ("1997-09") the archive is narrowed to; it comes from the month chart of Görsel Özet
+let archiveMonth = "";
+// the month chart of Görsel Özet counts every activity, or leaves publications out
+let monthChartSkipsPublications = false;
 let archiveView = "cards";
 let currentPage = "";
 let liveRefreshAttempted = false;
@@ -760,6 +764,12 @@ function initDashboard() {
     dashboardPage = 1;
     renderDashboard();
   });
+  document.querySelectorAll("[data-month-chart]").forEach((button) => {
+    button.addEventListener("click", () => {
+      monthChartSkipsPublications = button.dataset.monthChart === "no-publications";
+      renderMonthChart("dashboardMonthChart", filterRecords("dashboard", allRecords));
+    });
+  });
   // the year chart is drawn to the width it has, so it is drawn again when that changes
   let resizeTimer = 0;
   let lastWidth = window.innerWidth;
@@ -767,7 +777,11 @@ function initDashboard() {
     if (window.innerWidth === lastWidth) return;
     lastWidth = window.innerWidth;
     window.clearTimeout(resizeTimer);
-    resizeTimer = window.setTimeout(() => renderYearChart("dashboardYearChart", filterRecords("dashboard", allRecords)), 150);
+    resizeTimer = window.setTimeout(() => {
+      const filtered = filterRecords("dashboard", allRecords);
+      renderYearChart("dashboardYearChart", filtered);
+      renderMonthChart("dashboardMonthChart", filtered);
+    }, 150);
   });
   renderDashboard();
 }
@@ -805,6 +819,8 @@ function readUrlState(prefix) {
     const sort = document.getElementById("archiveSort");
     if (sort && [...sort.options].some((option) => option.value === params.get("sort"))) sort.value = params.get("sort");
     setArchiveView(params.get("view"));
+    const month = params.get("month") || "";
+    archiveMonth = /^\d{4}-(0[1-9]|1[0-2])$/.test(month) ? month : "";
     if (page > 1) archivePage = Math.floor(page);
   }
   if (prefix === "dashboard" && page > 1) dashboardPage = Math.floor(page);
@@ -852,6 +868,7 @@ function writeUrlState(prefix) {
     const sort = document.getElementById("archiveSort")?.value || "chronological";
     if (sort !== "chronological") params.set("sort", sort);
     if (archiveView === "table") params.set("view", "table");
+    if (archiveMonth) params.set("month", archiveMonth);
     if (archivePage > 1) params.set("page", String(archivePage));
   }
   const query = params.toString();
@@ -1447,6 +1464,7 @@ function renderArchive() {
   const start = (archivePage - 1) * PAGE_SIZE;
   const visible = entries.slice(start, start + PAGE_SIZE);
   setText("archiveCount", resultCountText(entries.length, rows.length, start));
+  renderArchiveMonthChip();
   writeUrlState("archive");
   const target = document.getElementById("archiveResults");
   if (!target) return;
@@ -1474,8 +1492,22 @@ function renderArchive() {
   attachCopyButtons();
 }
 
+// The month the list is narrowed to, said beside the count, with a way to lift it.
+function renderArchiveMonthChip() {
+  const target = document.getElementById("archiveCount");
+  if (!target || !archiveMonth) return;
+  const [year, month] = archiveMonth.split("-");
+  target.insertAdjacentHTML("beforeend", ` <span class="month-chip">${escapeHtml(`Yalnızca ${MONTH_NAMES[Number(month) - 1]} ${year}`)} <button type="button" data-clear-month>${escapeHtml("bütün aylar")}</button></span>`);
+  target.querySelector("[data-clear-month]")?.addEventListener("click", () => {
+    archiveMonth = "";
+    archivePage = 1;
+    renderArchive();
+  });
+}
+
 // Back to the whole list: no search, no filter, the full span of years.
 function clearFilters(prefix) {
+  if (prefix === "archive") archiveMonth = "";
   URL_FILTERS.forEach(([name]) => {
     const element = document.getElementById(`${prefix}${name}`);
     if (!element) return;
@@ -1507,6 +1539,7 @@ function renderDashboard() {
   setText("dbHeroCount", formatCount(filtered.length));
   setText("dbRecordCount", formatCount(entryCount));
   renderYearChart("dashboardYearChart", filtered);
+  renderMonthChart("dashboardMonthChart", filtered);
   renderPeriodChart("dashboardPeriodChart", filtered);
   renderCategoryChart("dashboardCategoryChart", filtered);
   renderQualityChart("dashboardQualityChart", filtered);
@@ -1572,6 +1605,7 @@ function filterRecords(prefix, records) {
     if (activityCode && (row.activity_code_base || row.activity_code) !== activityCode) return false;
     if (yearFrom && (!row._year || row._year < yearFrom)) return false;
     if (yearTo && (!row._year || row._year > yearTo)) return false;
+    if (prefix === "archive" && archiveMonth && `${row._year}-${String(monthOf(row)).padStart(2, "0")}` !== archiveMonth) return false;
     return true;
   });
 }
@@ -1609,6 +1643,12 @@ function dateSortValue(row) {
     }
   });
   return row._year * 10000 + month * 100;
+}
+
+// The month a row is dated to, 1–12; 0 when its date names no month.
+function monthOf(row) {
+  if (!row._year) return 0;
+  return Math.floor(dateSortValue(row) / 100) % 100;
 }
 
 // The date as it is said on every page: "Yaklaşık" before a date that names no month.
@@ -1809,6 +1849,103 @@ function renderYearChart(targetId, records) {
     unit: "faaliyet",
     ariaLabel: "Yıllara göre faaliyet sayısı grafiği",
   });
+}
+
+// Years across, months down: one box for each month, darker the more activities are dated
+// to it. Rows whose date names no month cannot be placed and are counted under the chart.
+const MONTH_CHART_STEPS = [
+  [3, "#ead9d4", "1–3"],
+  [7, "#d6aeaa", "4–7"],
+  [15, "#bd7b79", "8–15"],
+  [30, "#9a4443", "16–30"],
+  [Infinity, "#6e1f24", "30+"],
+];
+
+function renderMonthChart(targetId, records) {
+  const target = document.getElementById(targetId);
+  if (!target) return;
+  document.querySelectorAll("[data-month-chart]").forEach((button) => {
+    button.setAttribute("aria-pressed", String((button.dataset.monthChart === "no-publications") === monthChartSkipsPublications));
+  });
+  const counted = monthChartSkipsPublications ? records.filter((row) => row.item_kind !== "publication") : records;
+  const all = new Map();
+  const shown = new Map();
+  let unplaced = 0;
+  const key = (row) => row._year * 100 + monthOf(row);
+  records.forEach((row) => {
+    if (row._year && monthOf(row)) all.set(key(row), (all.get(key(row)) || 0) + 1);
+  });
+  counted.forEach((row) => {
+    if (row._year && monthOf(row)) shown.set(key(row), (shown.get(key(row)) || 0) + 1);
+    else unplaced += 1;
+  });
+  const note = document.getElementById("dashboardMonthNote");
+  if (!shown.size) {
+    target.innerHTML = `<div class="loading">Bu filtrelerle grafik verisi yok.</div>`;
+    if (note) note.textContent = "";
+    return;
+  }
+  // the grid runs from the first dated month to the last one, of all the selected rows
+  const keys = [...all.keys()];
+  const first = Math.min(...keys);
+  const last = Math.max(...keys);
+  const years = [];
+  for (let year = Math.floor(first / 100); year <= Math.floor(last / 100); year += 1) years.push(year);
+  const available = Math.floor(target.getBoundingClientRect().width);
+  const left = 40;
+  const top = 24;
+  // on a wide page the years run across; on a phone they run down, twelve months to a row,
+  // so that every box stays large enough to read and to touch
+  const tall = available < left + years.length * 17;
+  const cell = tall
+    ? Math.max(16, Math.min(30, Math.floor((available - left - 4) / 12)))
+    : Math.max(17, Math.min(30, Math.floor((available - left - 4) / years.length)));
+  const rowHeight = tall ? 20 : Math.min(cell, 24);
+  const width = left + (tall ? 12 : years.length) * cell + 4;
+  const height = top + (tall ? years.length : 12) * rowHeight + 4;
+  const labelEvery = !tall && years.length > 12 ? 5 : 1;
+  const unit = monthChartSkipsPublications ? "faaliyet (yayınlar hariç)" : "faaliyet";
+  let cells = "";
+  years.forEach((year, index) => {
+    if (tall) cells += `<text class="axis-tick" x="${left - 7}" y="${top + index * rowHeight + rowHeight / 2 + 3}" text-anchor="end">${year}</text>`;
+    else if (labelEvery === 1 || year % labelEvery === 0) cells += `<text class="axis-tick" x="${left + index * cell + (cell - 2) / 2}" y="14" text-anchor="middle">${year}</text>`;
+    for (let month = 1; month <= 12; month += 1) {
+      const id = year * 100 + month;
+      if (id < first || id > last) continue;
+      const value = shown.get(id) || 0;
+      const total = all.get(id) || 0;
+      const step = MONTH_CHART_STEPS.find((item) => value <= item[0]);
+      const name = `${MONTH_NAMES[month - 1]} ${year}`;
+      const tip = value
+        ? `${name}: ${formatCount(value)} ${unit}${monthChartSkipsPublications && total > value ? `\nYayınlarla birlikte: ${formatCount(total)}` : ""}`
+        : `${name}: kayıt yok${total ? `\nYayınlarla birlikte: ${formatCount(total)}` : ""}`;
+      const x = left + (tall ? month - 1 : index) * cell;
+      const y = top + (tall ? index : month - 1) * rowHeight;
+      const rect = `<rect x="${x}" y="${y}" width="${cell - 2}" height="${rowHeight - 2}" rx="3" ${value ? `fill="${step[1]}"` : 'class="month-empty"'} />`;
+      cells += total
+        ? `<a class="month-cell" href="${escapeAttr(dashboardArchiveHref({ month: `${year}-${String(month).padStart(2, "0")}` }))}" data-tip="${escapeAttr(tip)}" aria-label="${escapeAttr(tip.replace(/\n/g, ", "))}">${rect}</a>`
+        : `<g class="month-cell" data-tip="${escapeAttr(tip)}">${rect}</g>`;
+    }
+  });
+  const rowsLabels = MONTH_NAMES.map((name, index) => (tall
+    ? `<text class="axis-tick" x="${left + index * cell + (cell - 2) / 2}" y="14" text-anchor="middle">${name.slice(0, cell < 24 ? 1 : 3)}</text>`
+    : `<text class="axis-tick" x="${left - 7}" y="${top + index * rowHeight + rowHeight / 2 + 3}" text-anchor="end">${name.slice(0, 3)}</text>`)).join("");
+  target.innerHTML = `
+    <div class="chart-scroll">
+      <svg class="chart month-chart" style="width:${width}px;min-height:0" viewBox="0 0 ${width} ${height}" role="group" aria-label="Yıllara ve aylara göre faaliyet sayısı">
+        ${rowsLabels}
+        ${cells}
+      </svg>
+    </div>
+    <div class="legend">${MONTH_CHART_STEPS.map((item) => `<span><i class="swatch" style="background:${item[1]}"></i>${item[2]}</span>`).join("")}<span><i class="swatch month-empty-swatch"></i>kayıt yok</span></div>
+  `;
+  if (note) {
+    const busiest = [...shown.entries()].sort((a, b) => b[1] - a[1])[0];
+    const parts = [formatTemplate("En yoğun ay {month}: {count} faaliyet.", { month: `${MONTH_NAMES[(busiest[0] % 100) - 1]} ${Math.floor(busiest[0] / 100)}`, count: formatCount(busiest[1]) })];
+    if (unplaced) parts.push(formatTemplate("Ayı belli olmayan {count} faaliyet bu çizimde yer almıyor.", { count: formatCount(unplaced) }));
+    parts.push("Bir kutuya tıklayınca o ayın kayıtları Arşiv’de açılır.");
+    note.textContent = parts.join(" ");
+  }
 }
 
 function renderPeriodChart(targetId, records) {
