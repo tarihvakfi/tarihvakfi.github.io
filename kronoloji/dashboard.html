@@ -43,12 +43,6 @@
 }
 .db-hero h1 { color:#f7f3ec; margin:0 0 12px; font-size:clamp(26px,4.5vw,50px); line-height:1.08; }
 .db-hero p  { color:#c5b9ab; margin:0; font-size:16px; line-height:1.65; max-width:540px; }
-.db-hero-num { text-align:right; }
-.db-hero-num strong {
-  display:block; font-family:Georgia,serif;
-  font-size:clamp(40px,6vw,68px); color:#c9a87e; line-height:1;
-}
-.db-hero-num span { font-size:13px; color:#9d8e7e; margin-top:4px; display:block; }
 
 /* Panel card */
 .db-panel { background:var(--paper-strong); border:1px solid var(--line); border-radius:var(--radius); overflow:hidden; }
@@ -56,15 +50,11 @@
   padding:16px 20px 12px; border-bottom:1px solid var(--line);
   display:flex; justify-content:space-between; align-items:flex-start; gap:16px; flex-wrap:wrap;
 }
+.db-panel-head h2 { margin:0 0 3px; font-weight:400; }
 .db-panel-head strong { font-family:Georgia,serif; font-size:18px; display:block; margin-bottom:3px; }
 .db-panel-head p { margin:0; font-size:13px; color:var(--muted); line-height:1.5; }
 .db-panel-body { padding:20px; overflow-x:auto; }
 .db-panel-foot { padding:10px 20px 14px; font-size:12px; color:var(--muted); border-top:1px solid var(--line); }
-
-/* Legend pills */
-.db-legend { display:flex; flex-wrap:wrap; gap:10px; font-size:12px; color:var(--muted); align-items:center; }
-.db-legend-item { display:flex; align-items:center; gap:5px; }
-.db-legend-dot { width:10px; height:10px; border-radius:3px; flex-shrink:0; }
 
 /* 2-column grid for panels */
 .db-grid-2 { display:grid; grid-template-columns:1fr 1fr; gap:20px; }
@@ -102,7 +92,6 @@
 }
 @media (max-width:680px) {
   .db-hero-inner { grid-template-columns:1fr; }
-  .db-hero-num { text-align:left; }
   .db-metrics-strip #dashboardMetrics { grid-template-columns:repeat(2,1fr); }
   .db-metrics-strip .metric { border-right:1px solid var(--line) !important; }
   .db-metrics-strip .metric:nth-child(even) { border-right:none !important; }
@@ -127,10 +116,6 @@
         <span class="eyebrow" data-content="dashboard.hero.eyebrow">Görsel analiz</span>
         <h1 data-content="dashboard.hero.title">Tarih Vakfı Kronolojisi: Görsel Özet</h1>
         <p data-content="dashboard.hero.lead">Yayınlar, etkinlikler, kurumsal gelişmeler ve dönemler üzerinden kurum hafızasının görsel keşfi.</p>
-      </div>
-      <div class="db-hero-num">
-        <strong id="dbHeroTotal">—</strong>
-        <span data-content="dashboard.hero.unit">faaliyet</span>
       </div>
     </div>
   </div>
@@ -191,14 +176,14 @@
     <div class="db-panel section" style="margin-top:16px;">
       <div class="db-panel-head">
         <div>
-          <strong data-content="dashboard.chart.year.title">Yıllara göre faaliyet sayısı</strong>
+          <h2 data-content="dashboard.chart.year.title">Yıllara göre faaliyet sayısı</h2>
           <p data-content="dashboard.chart.year.text">Her yılın faaliyet sayısını ve türlere dağılımını gösterir.</p>
         </div>
       </div>
       <div class="db-panel-body">
         <div id="dashboardYearChart" class="loading">Veri yükleniyor…</div>
       </div>
-      <div class="db-panel-foot" data-content="dashboard.chart.year.subtitle">Ne zaman en yoğun?</div>
+      <div class="db-panel-foot" id="dashboardYearNote"></div>
     </div>
 
     <!-- ── Row 2: Period + Quality side by side ── -->
@@ -207,20 +192,20 @@
       <div class="db-panel">
         <div class="db-panel-head">
           <div>
-            <strong data-content="dashboard.chart.period.title">Dönemlere göre faaliyet alanları</strong>
+            <h2 data-content="dashboard.chart.period.title">Dönemlere göre faaliyet alanları</h2>
             <p data-content="dashboard.chart.period.text">Toplantıların, yayınların, etkinliklerin, projelerin ve Bilgi-Belge Merkezi (BBM) çalışmalarının yönetim dönemlerine dağılımı.</p>
           </div>
         </div>
         <div class="db-panel-body">
           <div id="dashboardPeriodChart" class="loading">Veri yükleniyor…</div>
         </div>
-        <div class="db-panel-foot" data-content="dashboard.chart.period.subtitle">Kod grupları</div>
+        <div class="db-panel-foot" id="dashboardPeriodNote"></div>
       </div>
 
       <div class="db-panel">
         <div class="db-panel-head">
           <div>
-            <strong data-content="dashboard.chart.precision.title">Tarih kesinliği</strong>
+            <h2 data-content="dashboard.chart.precision.title">Tarih kesinliği</h2>
             <p data-content="dashboard.chart.precision.text">Faaliyetlerin tarihi ne kadar kesin biliniyor: günüyle mi, ay ve yılıyla mı, yoksa yaklaşık olarak mı.</p>
           </div>
         </div>
@@ -236,29 +221,22 @@
     <div class="db-panel section">
       <div class="db-panel-head">
         <div>
-          <strong data-content="dashboard.chart.activity.title">En sık faaliyet türleri</strong>
+          <h2 data-content="dashboard.chart.activity.title">En sık faaliyet türleri</h2>
           <p data-content="dashboard.chart.activity.text">Grafik kodları değil, kodların anlamlarını gösterir: panel, seminer, sergi, yayın dizileri ve benzeri türler.</p>
-        </div>
-        <div class="db-legend">
-          <span class="db-legend-item"><span class="db-legend-dot" style="background:#4d6475"></span>Toplantılar</span>
-          <span class="db-legend-item"><span class="db-legend-dot" style="background:#8a2f2f"></span>Yayınlar</span>
-          <span class="db-legend-item"><span class="db-legend-dot" style="background:#a26f26"></span>Etkinlikler</span>
-          <span class="db-legend-item"><span class="db-legend-dot" style="background:#626b45"></span>Projeler</span>
-          <span class="db-legend-item"><span class="db-legend-dot" style="background:#7b7169"></span>Bilgi-Belge Merkezi</span>
         </div>
       </div>
       <div class="db-panel-body">
         <div id="dashboardCategoryChart" class="loading">Veri yükleniyor…</div>
       </div>
-      <div class="db-panel-foot" data-content="dashboard.chart.activity.subtitle">Kod anlamlarına göre</div>
+      <div class="db-panel-foot" id="dashboardCategoryNote"></div>
     </div>
 
     <!-- ── Panel 4: Records table ── -->
     <div class="db-panel section">
       <div class="db-panel-head">
         <div>
-          <strong data-content="dashboard.selected.title">Seçili Kayıtlar</strong>
-          <p data-content="dashboard.selected.text">Süzgeçlerle eşleşen kayıtlar burada listelenir.</p>
+          <h2 data-content="dashboard.sample.title">Seçili kayıtlardan</h2>
+          <p data-content="dashboard.sample.text">Süzgeçlerle eşleşen kayıtların ilk onu. Tümü, aynı süzgeçlerle Arşiv’de.</p>
         </div>
         <a href="archive.html" class="button secondary" data-archive-link style="font-size:13px;padding:8px 18px;white-space:nowrap;">
           <span data-content="dashboard.footer.link">Arşivde ara</span>
@@ -277,7 +255,7 @@
   <footer class="footer">
     <div class="footer-inner">
       <span data-content="dashboard.footer.note">Görsel Özet toplu bakış içindir; ayrıntı ve atıf için kayıt sayfalarına bakın.</span>
-      <a href="archive.html" data-content="dashboard.footer.link">Arşivde ara</a>
+      <a href="archive.html" data-archive-link data-content="dashboard.footer.link">Arşivde ara</a>
       <a href="about.html" data-content="footer.about">Kronoloji hakkında</a>
       <span class="design-credit">Tasarım: Arif Solmaz</span>
     </div>
@@ -288,76 +266,6 @@
   <script src="assets/js/site.js"></script>
 <script src="assets/js/raf-art.js"></script>
 <script src="assets/js/raf-enhance.js"></script>
-  <script>
-  /* ── Post-render chart fixes ────────────────────────────────
-     Runs after site.js renders SVG charts. Fixes:
-     1. Period chart x-axis labels — shorten "N. Dönem (YYYY–YYYY)"
-        to "N.D\n1991–95" so bars don't overlap.
-     2. Swatch <i> tags — already handled by CSS but ensure no
-        italic text leaks through.
-     3. SVG viewBox height — add bottom padding so rotated labels
-        are not clipped.
-  ─────────────────────────────────────────────────────────── */
-  (function () {
-    // Shorten period labels in the period chart SVG
-    function fixPeriodLabels() {
-      const chart = document.getElementById('dashboardPeriodChart');
-      if (!chart) return;
-      const svg = chart.querySelector('svg');
-      if (!svg) return;
-      svg.querySelectorAll('text.bar-label').forEach(el => {
-        const t = el.textContent;
-        // "2. Dönem (1996–2000)" → "2.D 96–00"
-        const m = t.match(/^(\d+)\.\s*D[öo]nem\s*\((\d{4})[–\-](\d{4})\)/i);
-        if (m) {
-          const short2 = m[2].slice(2); // "96"
-          const short4 = m[3].slice(2); // "00"
-          el.textContent = m[1] + '.D ' + short2 + '–' + short4;
-        } else {
-          // fallback: trim to 8 chars
-          if (t.length > 9) el.textContent = t.slice(0, 7) + '…';
-        }
-        el.setAttribute('text-anchor', 'middle');
-        el.setAttribute('font-size', '11');
-      });
-    }
-
-    // Fix year chart labels — just year numbers, already short, but
-    // ensure font-size is small enough when many years exist
-    function fixYearLabels() {
-      const chart = document.getElementById('dashboardYearChart');
-      if (!chart) return;
-      const svg = chart.querySelector('svg');
-      if (!svg) return;
-      const labels = svg.querySelectorAll('text.bar-label');
-      if (labels.length > 24) {
-        labels.forEach(el => el.setAttribute('font-size', '9'));
-      }
-    }
-
-    // Watch for site.js to finish rendering charts
-    function watchChart(id, fn) {
-      const el = document.getElementById(id);
-      if (!el) return;
-      const obs = new MutationObserver(() => {
-        if (el.querySelector('svg')) { fn(); obs.disconnect(); }
-      });
-      obs.observe(el, { childList: true, subtree: true });
-    }
-
-    watchChart('dashboardPeriodChart', fixPeriodLabels);
-    watchChart('dashboardYearChart',   fixYearLabels);
-    // Also run on filter changes (site.js re-renders)
-    ['dashboardSearch','dashboardKind','dashboardPeriod','dashboardStatus',
-     'dashboardCode','dashboardYearFrom','dashboardYearTo'].forEach(id => {
-      const el = document.getElementById(id);
-      if (el) el.addEventListener('change', () => {
-        setTimeout(fixPeriodLabels, 120);
-        setTimeout(fixYearLabels,   120);
-      });
-    });
-  })();
-  </script>
 
 </body>
 </html>

@@ -233,3 +233,12 @@ python3 -m http.server
   çalıştırılır (`apps-script/XlsxMirrorSync.gs`).
 - **Grupsuz kodlar:** "Faaliyet Kodları" sekmesinde grubu boş bırakılan kodlar (CD, ÖTF) artık
   "Yer ekleri" sayılıp atlanmaz (`ChronologyPublicApi.gs` → `readActivityCodeMap`).
+
+## Görsel Özet düzenlemesi (Aralık 2026)
+
+- Üç grafik aynı sınıflamayı ve aynı renkleri kullanır: faaliyet alanları (Toplantılar, Yayınlar, Öteki etkinlikler, Projeler, Bilgi-Belge Merkezi). Renkler `site.js` içinde `ACTIVITY_GROUP_COLORS`.
+- Grafikler tıklanır: yıl çubuğu Kronoloji’de o yılı, dönem ve tür satırları ile tarih kesinliği Arşiv’i aynı süzgeçlerle açar (`dashboardArchiveHref`).
+- Çubukların üzerinde açılan bilgi kutusu `data-tip` özniteliğinden gelir (`initChartTips`).
+- Yıl grafiği her genişlikte bütün yılları yan yana gösterir; ekseni yuvarlak sayılarla bölünür (`niceTicks`).
+- “Seçili kayıtlardan” tablosu ilk on kaydı gösterir; tümü için Arşiv’e bağlanır. Sayfa başındaki büyük sayı kaldırıldı.
+- Panel altlarındaki cümleler (en yoğun yıl, en yoğun dönem) veriden üretilir; Site Metinleri’ndeki `dashboard.chart.*.subtitle` anahtarları artık kullanılmıyor.
