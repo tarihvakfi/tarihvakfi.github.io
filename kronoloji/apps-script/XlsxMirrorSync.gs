@@ -24,16 +24,31 @@ function refreshMirror() {
     throw new Error("Set MIRROR_SPREADSHEET_ID to the stable native Google Sheet mirror ID.");
   }
 
-  const tempTitle = `TV KRONOLOJI temp conversion ${Utilities.formatDate(new Date(), "Europe/Istanbul", "yyyy-MM-dd HH:mm:ss")}`;
+  // A run that was cut short (Apps Script stops a run after six minutes) never reaches its
+  // own clean-up, and used to leave its conversion copy in Drive for good. Each copy is
+  // therefore written down before it is used, and every run first removes what an earlier
+  // run left behind.
+  trashPendingTempFiles_();
+
+  const tempTitle = `${TEMP_FILE_PREFIX} ${Utilities.formatDate(new Date(), "Europe/Istanbul", "yyyy-MM-dd HH:mm:ss")}`;
   const tempFile = Drive.Files.copy(
     {
       title: tempTitle,
+      name: tempTitle,
       mimeType: "application/vnd.google-apps.spreadsheet",
     },
     SOURCE_XLSX_FILE_ID,
   );
+  rememberTempFile_(tempFile.id);
 
   try {
+    // Named here as well: depending on the Drive API version the copy call reads "title" or
+    // "name", and a copy that kept the workbook's own name looks like the real file.
+    try {
+      DriveApp.getFileById(tempFile.id).setName(tempTitle);
+    } catch (error) {
+      console.warn("Temp conversion file could not be renamed", error);
+    }
     const tempSpreadsheet = SpreadsheetApp.openById(tempFile.id);
     const mirrorSpreadsheet = SpreadsheetApp.openById(MIRROR_SPREADSHEET_ID);
     replaceMirrorSheets_(tempSpreadsheet, mirrorSpreadsheet);
@@ -42,6 +57,9 @@ function refreshMirror() {
       LAST_MIRROR_SOURCE_FILE_ID: SOURCE_XLSX_FILE_ID,
       LAST_MIRROR_TEMP_FILE_ID: tempFile.id,
     });
+    // The copy is no longer needed once the mirror is written; it is removed before the
+    // slower public-data step so that a time-out there cannot strand it.
+    trashTempFile_(tempFile.id);
     const publicDataCache = refreshPublicDataCacheAfterMirror_();
     return {
       ok: true,
@@ -51,8 +69,105 @@ function refreshMirror() {
       publicDataCache,
     };
   } finally {
-    DriveApp.getFileById(tempFile.id).setTrashed(true);
+    trashTempFile_(tempFile.id);
   }
+}
+
+const TEMP_FILE_PREFIX = "TV KRONOLOJI temp conversion";
+const PENDING_TEMP_FILES_PROPERTY = "MIRROR_PENDING_TEMP_FILE_IDS";
+
+function pendingTempFileIds_() {
+  const raw = PropertiesService.getScriptProperties().getProperty(PENDING_TEMP_FILES_PROPERTY) || "";
+  return raw.split(",").map((id) => id.trim()).filter(Boolean);
+}
+
+function savePendingTempFileIds_(ids) {
+  PropertiesService.getScriptProperties().setProperty(PENDING_TEMP_FILES_PROPERTY, ids.slice(-50).join(","));
+}
+
+function rememberTempFile_(fileId) {
+  const ids = pendingTempFileIds_();
+  if (ids.indexOf(fileId) === -1) ids.push(fileId);
+  savePendingTempFileIds_(ids);
+}
+
+function trashTempFile_(fileId) {
+  if (pendingTempFileIds_().indexOf(fileId) === -1) return;
+  try {
+    DriveApp.getFileById(fileId).setTrashed(true);
+    savePendingTempFileIds_(pendingTempFileIds_().filter((id) => id !== fileId));
+  } catch (error) {
+    console.warn("Temp conversion file could not be trashed; the next run will try again", fileId, error);
+  }
+}
+
+function trashPendingTempFiles_() {
+  pendingTempFileIds_().forEach((fileId) => {
+    if (fileId !== MIRROR_SPREADSHEET_ID && fileId !== SOURCE_XLSX_FILE_ID) trashTempFile_(fileId);
+  });
+}
+
+/**
+ * One-time clean-up of the conversion copies that earlier runs left in Drive.
+ *
+ * A leftover is a Google Sheet that you own and that is named either like the editors'
+ * workbook without ".xlsx" (the old copies) or with the temp prefix (the new ones). The
+ * mirror and the workbook itself are never touched. Files go to the Drive trash, where they
+ * stay recoverable for 30 days.
+ *
+ * Run listLeftoverConversions first: it only counts and logs. Then run
+ * cleanupLeftoverConversions; if it reports "more: true", run it again.
+ */
+function listLeftoverConversions() {
+  return sweepLeftoverConversions_(false);
+}
+
+function cleanupLeftoverConversions() {
+  return sweepLeftoverConversions_(true);
+}
+
+function sweepLeftoverConversions_(trash) {
+  const startedAt = Date.now();
+  const me = Session.getEffectiveUser().getEmail();
+  const workbookName = DriveApp.getFileById(SOURCE_XLSX_FILE_ID).getName().replace(/\.xlsx?$/i, "");
+  const protectedIds = [MIRROR_SPREADSHEET_ID, SOURCE_XLSX_FILE_ID];
+  const result = { trashed: 0, found: 0, more: false, workbookName, oldest: "", newest: "" };
+
+  const consider = (file) => {
+    if (protectedIds.indexOf(file.getId()) !== -1) return;
+    if (file.isTrashed() || file.getMimeType() !== MimeType.GOOGLE_SHEETS) return;
+    const owner = file.getOwner();
+    if (!owner || owner.getEmail() !== me) return;
+    const name = file.getName();
+    if (name !== workbookName && name.indexOf(TEMP_FILE_PREFIX) !== 0) return;
+    result.found += 1;
+    const created = file.getDateCreated().toISOString();
+    if (!result.oldest || created < result.oldest) result.oldest = created;
+    if (!result.newest || created > result.newest) result.newest = created;
+    if (trash) {
+      file.setTrashed(true);
+      result.trashed += 1;
+    }
+  };
+
+  const queries = [
+    `title = "${workbookName.replace(/"/g, '\\"')}" and trashed = false`,
+    `title contains "${TEMP_FILE_PREFIX}" and trashed = false`,
+  ];
+  for (let q = 0; q < queries.length && !result.more; q += 1) {
+    const files = DriveApp.searchFiles(queries[q]);
+    while (files.hasNext()) {
+      // Stop well inside the six-minute limit; a second run picks up the rest.
+      if (Date.now() - startedAt > 4.5 * 60 * 1000) {
+        result.more = true;
+        break;
+      }
+      consider(files.next());
+    }
+  }
+  if (trash) savePendingTempFileIds_([]);
+  console.log(JSON.stringify(result));
+  return result;
 }
 
 function refreshPublicDataCacheAfterMirror_() {

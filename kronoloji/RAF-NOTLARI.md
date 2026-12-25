@@ -212,3 +212,24 @@ değişmez. Sütunlar eklenmezse hiçbir şey değişmez.
 python3 -m http.server
 # http://localhost:8000/kronoloji/
 ```
+
+## Yayın öncesi düzeltmeler (Aralık 2026)
+
+- **Sıralama:** Yalnızca ayı bilinen kayıtlar ("Mart 1993") artık o ayın başında, yalnızca yılı
+  bilinenler yılın başında durur; önceden hepsi yılın sonuna, tam tarihli kayıtların arkasına
+  düşüyordu. Kural iki yerde aynıdır: `raf-art.js` → `dateOrder`, `site.js` → `dateSortValue`.
+- **Düzeltme formu:** Öneri `fetch` ile gönderilir ve Apps Script'in yanıtı okunur. "Öneriniz
+  ulaştı" yalnızca yanıt `ok: true` ise yazılır; değilse form dolu kalır ve e-posta yolu
+  önerilir. Başarılı gönderimden sonra form temizlenir.
+- **Geri tuşu:** Ön sayfada bir kayıt açmak tarayıcı geçmişine bir adım ekler; Geri tuşu
+  kaydı kapatır, siteden çıkarmaz (`raf.js` → `openRec`, `fromHash`).
+- **Arama:** Sayıyla başlayan sözcükler sayının başından eşleşir ("1 mayıs", "11 Mayıs"ı
+  bulmaz); tek başına kısa sayı (1–3 hane) tam eşleşir (`termIn` / `termMatches`).
+- **Kod adları:** Süzgeçte ATL "Atölye / çalıştay" olarak, AKEMP ve İKEMP ayrı adlarla görünür.
+- Atıfta çift tırnak, numarasız kayıt sayfası mesajı ve `preload` uyarıları düzeltildi.
+- **Kopya dosyalar:** Saatlik eşitleme, yarıda kesilen çalışmalarda Drive'da "TV KRONOLOJİ" adlı
+  geçici kopyalar bırakıyordu. Kopyalar artık "TV KRONOLOJI temp conversion …" adını alır, her
+  çalışma bir öncekinden kalanı siler; eskiler için `cleanupLeftoverConversions` bir kez
+  çalıştırılır (`apps-script/XlsxMirrorSync.gs`).
+- **Grupsuz kodlar:** "Faaliyet Kodları" sekmesinde grubu boş bırakılan kodlar (CD, ÖTF) artık
+  "Yer ekleri" sayılıp atlanmaz (`ChronologyPublicApi.gs` → `readActivityCodeMap`).

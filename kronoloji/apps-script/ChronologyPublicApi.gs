@@ -142,6 +142,7 @@ const ACTIVITY_CODE_INFO = {
   KNT: ["Projeler", "Kent tarihi projesi"],
   TEP: ["Projeler", "Tarih eğitimi projesi"],
   MZP: ["Projeler", "Müze projesi"],
+  CD: ["Yayınlar", "CD-ROM"],
   "ÖTP": ["Projeler", "Öteki proje"],
   ARB: ["BBM", "Arşiv bağışı"],
   "KİB": ["BBM", "Kitap bağışı"],
@@ -672,12 +673,23 @@ function readActivityCodeMap(spreadsheet) {
   const map = {};
   let currentGroup = "";
   values.slice(1).forEach((row) => {
-    const group = normalizeActivityGroup(row[0] || currentGroup);
+    const writtenGroup = normalizeActivityGroup(row[0]);
     const code = normalizeActivityCodeValue(row[2]);
     const label = publicText(row[3]);
     const description = publicText(row[4]);
-    if (group) currentGroup = group;
-    if (!code || group === "Yer ekleri" || group === "Taslak soruları") return;
+    if (writtenGroup) currentGroup = writtenGroup;
+    if (!code) return;
+    let group = writtenGroup || currentGroup;
+    // Codes added at the foot of the list without a group (CD, ÖTF) sit under "Yer ekleri"
+    // only by position. They are not place suffixes: keep them, with the group this script
+    // knows for the code, instead of dropping them as if they were.
+    if (!writtenGroup && (group === "Yer ekleri" || group === "Taslak soruları")) {
+      if (isLocationSuffix(code)) return;
+      const known = ACTIVITY_CODE_INFO[code];
+      group = known ? known[0] : "";
+    } else if (group === "Yer ekleri" || group === "Taslak soruları") {
+      return;
+    }
     map[code] = { group, label, description };
   });
   return map;
