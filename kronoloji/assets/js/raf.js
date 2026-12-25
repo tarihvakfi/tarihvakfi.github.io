@@ -1,5 +1,5 @@
 /* Kronoloji, the site's front page (index.html). Shared pieces come from raf-art.js. */
-const {KINDS, KL, ST, STL, PREC, REVIEW, ASK, askOf, searchTerms, matchTerms, CONTRIB, itemUrl, MONTHS, SERIES, FAMS, ERAS, eraOf, catFam, kindFam, foldChar, fold, esc, fmt, STOP, fixLabel, CODE_FAM, IMG_DIR, clean, publicCategory, isSecret, splitNote, dateLabel, imagePath, normalizeRow, finishRecord, prepareRecords, FAMW, signature, hsh, unq, NOUNY, isName, MON, COVERS, POSTERS, artType, parseBook, parseMag, parseTalk, dayMon, SLIP, slip, artHTML, objHTML} = window.TVKArt;
+const {KINDS, KL, ST, STL, PREC, REVIEW, ASK, askOf, searchTerms, matchTerms, dateOrder, CONTRIB, itemUrl, MONTHS, SERIES, FAMS, ERAS, eraOf, catFam, kindFam, foldChar, fold, esc, fmt, STOP, fixLabel, CODE_FAM, IMG_DIR, clean, publicCategory, isSecret, splitNote, dateLabel, imagePath, normalizeRow, finishRecord, prepareRecords, FAMW, signature, hsh, unq, NOUNY, isName, MON, COVERS, POSTERS, artType, parseBook, parseMag, parseTalk, dayMon, SLIP, slip, artHTML, objHTML} = window.TVKArt;
 /* ---------- data: the same sources the rest of the site uses ---------- */
 let recs = [], byId = new Map(), years = [], totalBy = {}, MAX = 1, sigCache = {};
 function setRecords(list){
@@ -89,7 +89,8 @@ function hl(r){
   spans.forEach(([a, b]) => { if (b <= at) return; a = Math.max(a, at); out += esc(t.slice(at, a)) + '<mark>' + esc(t.slice(a, b)) + '</mark>'; at = b; });
   return out + esc(t.slice(at));
 }
-const byDate = (a, b) => (a.iso || '9').localeCompare(b.iso || '9');
+/* by date; a record that names only its month stands at the start of that month (raf-art.js: dateOrder) */
+const byDate = (a, b) => a.ord - b.ord;
 function recHTML(r, showCat){
   return `<li><button type="button" class="rec" data-id="${r.id}"><span class="d${r.approx?' u':''}">${esc(r.label)}${showCat && r.cat ? `<span class="c">${esc(r.cat)}</span>` : ''}</span><span class="t">${hl(r)}</span></button></li>`;
 }
@@ -152,7 +153,7 @@ function writeParams(){
   if (state.q) p.set('q', state.q);
   if (state.kinds.size) p.set('kind', [...state.kinds].join(','));
   const qs = p.toString();
-  try { history.replaceState(null, '', location.pathname + (qs ? '?' + qs : '') + location.hash); } catch(e) {}
+  try { history.replaceState(history.state, '', location.pathname + (qs ? '?' + qs : '') + location.hash); } catch(e) {}
 }
 let tmr; document.getElementById('q').addEventListener('input', e => { clearTimeout(tmr); tmr = setTimeout(() => { state.q = e.target.value.trim(); apply(); }, 160); });
 function clearAll(){ state.q=''; state.kinds.clear(); document.getElementById('q').value=''; chips.querySelectorAll('.chip').forEach(c=>c.setAttribute('aria-pressed','false')); apply(); }
@@ -192,18 +193,33 @@ function openRec(id, push = true){
     ${askOf(r) ? `<div class="ask">${askOf(r)} <a href="${CONTRIB}?id=${encodeURIComponent(r.id)}&title=${encodeURIComponent(r.title)}">Düzeltme önerin</a>. Kronoloji, hatırlayanlarla birlikte tamamlanıyor.</div>` : ''}
     <div class="acts"><a class="primary" href="${itemUrl(r)}">Kayıt sayfası</a><button type="button" data-copy>Bağlantıyı kopyala</button><button type="button" data-year="${r.year}">${r.year} yılına git</button></div>
     ${rel.length ? `<div class="rel"><h4>Bununla bağlantılı kayıtlar</h4><ul>${rel.map(x => `<li><button type="button" data-id="${x.id}"><span class="yy">${x.year}</span><span class="tt">${esc(x.title)}</span></button></li>`).join('')}</ul></div>` : ''}`;
-  if (!dlg.open) dlg.showModal();
+  const wasOpen = dlg.open;
+  if (!wasOpen) dlg.showModal();
+  openId = r.id;
   body.scrollTop = 0; body.querySelector('[data-close]').focus();
-  if (push) try { history.replaceState(null, '', '#' + r.id); } catch(e) {}
+  /* Opening a record adds one step to the browser's history, so the Back button (the usual
+     way to close something on a phone) closes the record instead of leaving the site.
+     Moving on to a linked record replaces that step: one Back still closes the dialog. */
+  if (push) try { if (wasOpen) history.replaceState(history.state, '', '#' + r.id); else history.pushState({rec: true}, '', '#' + r.id); } catch(e) {}
 }
+/* the record the dialog shows (not kept on the dialog element: every [data-id] opens a record when clicked) */
+let openId = '';
 function closeRec(){ if (dlg.open) dlg.close(); }
-dlg.addEventListener('close', () => { try { history.replaceState(null, '', '#y' + state.year); } catch(e) {} });
+/* what to do once the dialog's own history step is gone (the "… yılına git" button) */
+let afterClose = null;
+function runAfterClose(){ const f = afterClose; afterClose = null; if (f) f(); }
+dlg.addEventListener('close', () => {
+  /* closed with ×, Esc or a click outside: take back the step that opening added */
+  if (history.state && history.state.rec) { try { history.back(); return; } catch(e) {} }
+  try { history.replaceState(null, '', '#y' + state.year); } catch(e) {}
+  runAfterClose();
+});
 dlg.addEventListener('click', e => { if (e.target === dlg) closeRec(); });
 body.addEventListener('click', async e => {
   if (e.target.closest('[data-close]')) return closeRec();
-  const y = e.target.closest('[data-year]'); if (y) { closeRec(); if (filtered()) clearAll(); return selectYear(+y.dataset.year, true); }
+  const y = e.target.closest('[data-year]'); if (y) { const yr = +y.dataset.year; afterClose = () => { if (filtered()) clearAll(); selectYear(yr, true); }; return closeRec(); }
   const c = e.target.closest('[data-copy]');
-  if (c) { const r = byId.get(location.hash.slice(1)); const url = r ? itemUrl(r) : location.href;
+  if (c) { const r = byId.get(openId); const url = r ? itemUrl(r) : location.href;
     try { await navigator.clipboard.writeText(url); c.textContent = 'Bağlantı kopyalandı'; } catch(err) { c.textContent = url; } }
 });
 document.addEventListener('click', e => { const b = e.target.closest('[data-id]'); if (b) openRec(b.dataset.id); });
@@ -211,9 +227,14 @@ document.getElementById('rand').onclick = () => { const pool = view.length ? vie
 function fromHash(){
   const h = location.hash.slice(1);
   if (byId.has(h)) { const r = byId.get(h); if (state.year !== r.year) { state.year = r.year; paintRiver(); renderYear(); } openRec(h, false); }
-  else if (/^y\d{4}$/.test(h) && totalBy[+h.slice(1)]) { closeRec(); selectYear(+h.slice(1), false); }
+  else {
+    /* any other address means no record is open (the Back button was pressed on a record) */
+    closeRec();
+    const y = /^y\d{4}$/.test(h) ? +h.slice(1) : 0;
+    if (y && totalBy[y] && y !== state.year) selectYear(y, false);
+  }
 }
-addEventListener('hashchange', fromHash);
+addEventListener('hashchange', () => { fromHash(); runAfterClose(); });
 
 /* mobile dock */
 const dockM = document.getElementById('dockM'), dockY = document.getElementById('dockY'), dockYr = document.getElementById('dockYr');

@@ -897,6 +897,10 @@ function initItem() {
       target.innerHTML = `<div class="note">${escapeHtml(message)} <a href="archive.html">${escapeHtml(contentText("item.footer.archive", "Arşive dön"))}</a></div>`;
       return;
     }
+    if (!id) {
+      target.innerHTML = `<div class="note">${escapeHtml(contentText("item.no_id", "Bu sayfa tek bir kaydı gösterir; bağlantıda kayıt numarası yok."))} <a href="archive.html">${escapeHtml(contentText("item.footer.archive", "Arşive dön"))}</a></div>`;
+      return;
+    }
     target.innerHTML = `<div class="error">${escapeHtml(contentFormat("item.not_found", { id: id || "" }, `Bu numarayla kayıt bulunamadı: ${id || ""}`))}</div>`;
     return;
   }
@@ -1142,17 +1146,68 @@ function handleCorrectionSubmit(event) {
   hydrateCorrectionForm();
   updateCorrectionMailFallback();
 
-  if (!correctionEndpointUrl()) {
+  const endpoint = correctionEndpointUrl();
+  if (!endpoint) {
     event.preventDefault();
     window.location.href = buildCorrectionMailto();
     setText("correctionStatus", "Form şu anda gönderilemiyor; e-posta taslağı açıldı.");
     return;
   }
 
+  // The form is sent from here, not through the hidden frame, so that the answer can be read:
+  // "gönderildi" is said only when the chronology's sheet confirms it has the suggestion.
+  // (Without fetch the form still posts into the frame, as it always did.)
+  if (typeof window.fetch !== "function" || typeof window.URLSearchParams !== "function") {
+    setText("correctionStatus", "Öneri gönderiliyor...");
+    return;
+  }
+  event.preventDefault();
+  if (form.dataset.sending === "1") return;
+  form.dataset.sending = "1";
+  const submitButton = form.querySelector('[type="submit"]');
+  if (submitButton) submitButton.disabled = true;
   setText("correctionStatus", "Öneri gönderiliyor...");
-  window.setTimeout(() => {
-    setText("correctionStatus", "Öneri gönderildi. Kronoloji ekibi öneriyi inceleyecek; bir sorun olursa aynı bilgileri e-postayla da iletebilirsiniz.");
-  }, 900);
+
+  const failed = () => {
+    setText(
+      "correctionStatus",
+      "Öneri gönderilemedi ya da ulaştığı doğrulanamadı. Yazdıklarınız duruyor: biraz sonra yeniden deneyebilir ya da bu sayfadaki e-posta düğmesiyle aynı bilgileri e-postayla iletebilirsiniz.",
+    );
+  };
+  sendCorrection(endpoint, new URLSearchParams(new FormData(form)))
+    .then((result) => {
+      if (!result || result.ok !== true) {
+        if (result && result.error) console.warn("Correction endpoint refused the suggestion", result.error);
+        failed();
+        return;
+      }
+      // Cleared so that a second press does not send the same suggestion twice; the record
+      // the visitor came for is filled in again by the form's own reset handler.
+      form.reset();
+      window.setTimeout(() => {
+        setText("correctionStatus", "Öneriniz ulaştı, teşekkürler. Kronoloji ekibi öneriyi inceleyecek.");
+      }, 50);
+    })
+    .catch((error) => {
+      console.warn("Correction could not be sent", error);
+      failed();
+    })
+    .finally(() => {
+      form.dataset.sending = "";
+      if (submitButton) submitButton.disabled = false;
+    });
+}
+
+async function sendCorrection(endpoint, body) {
+  const controller = typeof AbortController === "function" ? new AbortController() : null;
+  const timer = controller ? window.setTimeout(() => controller.abort(), 30000) : 0;
+  try {
+    const response = await fetch(endpoint, { method: "POST", body, signal: controller ? controller.signal : undefined });
+    if (!response.ok) throw new Error(`${response.status} ${response.statusText}`);
+    return await response.json();
+  } finally {
+    if (timer) window.clearTimeout(timer);
+  }
 }
 
 function correctionEndpointUrl() {
@@ -1459,7 +1514,7 @@ function filterRecords(prefix, records) {
   const yearFrom = Number(document.getElementById(`${prefix}YearFrom`)?.value || "");
   const yearTo = Number(document.getElementById(`${prefix}YearTo`)?.value || "");
   return records.filter((row) => {
-    if (terms.length && !terms.every((term) => row._search.includes(term))) return false;
+    if (terms.length && !terms.every((term) => termMatches(row._search, term))) return false;
     if (kind && row.item_kind !== kind) return false;
     if (period && row.period !== period) return false;
     if (status === "review" ? !row._review : status && row._precision !== status) return false;
@@ -1473,7 +1528,7 @@ function filterRecords(prefix, records) {
 function sortRecords(records, sort = "chronological") {
   const rows = [...records];
   rows.sort((a, b) => {
-    if (sort === "reverse") return dateSortValue(b) - dateSortValue(a) || a.id.localeCompare(b.id, "tr");
+    if (sort === "reverse") return dateSortValue(b) - dateSortValue(a) || b._sourceRow - a._sourceRow || a.id.localeCompare(b.id, "tr");
     if (sort === "category") return (a.category || "").localeCompare(b.category || "", "tr") || dateSortValue(a) - dateSortValue(b);
     if (sort === "period") return (a.period || "").localeCompare(b.period || "", "tr") || dateSortValue(a) - dateSortValue(b);
     return dateSortValue(a) - dateSortValue(b) || (a.period || "").localeCompare(b.period || "", "tr") || a._sourceRow - b._sourceRow;
@@ -1481,12 +1536,28 @@ function sortRecords(records, sort = "chronological") {
   return rows;
 }
 
+// Where a record stands in time, as one number (yyyymmdd). A full date is itself. A date that
+// names only a month ("Mart 1993", "Şubat-Mart 1991") stands at the start of that month, and
+// one that names only a year or a span of years at the start of its year, so the months of a
+// year follow each other whether or not the day is known. (The front page orders its records
+// the same way: raf-art.js, dateOrder.)
+const SORT_MONTHS = ["ocak", "subat", "mart", "nisan", "mayis", "haziran", "temmuz", "agustos", "eylul", "ekim", "kasim", "aralik"];
 function dateSortValue(row) {
   if (row.start_date && /^\d{4}-\d{2}-\d{2}$/.test(row.start_date)) {
     return Number(row.start_date.replaceAll("-", ""));
   }
-  if (row._year) return row._year * 10000 + 9999;
-  return 99999999;
+  if (!row._year) return 99999999;
+  const label = foldText(row.date_display || "");
+  let month = 0;
+  let at = Infinity;
+  SORT_MONTHS.forEach((name, index) => {
+    const found = label.indexOf(name);
+    if (found !== -1 && found < at) {
+      at = found;
+      month = index + 1;
+    }
+  });
+  return row._year * 10000 + month * 100;
 }
 
 // The date as it is said on every page: "Yaklaşık" before a date that names no month.
@@ -1786,6 +1857,8 @@ function activityChartLabel(row) {
     KNT: "Kent tarihi projesi",
     TEP: "Tarih eğitimi projesi",
     MZP: "Müze projesi",
+    AKEMP: "Antalya Kent Müzesi Projesi",
+    "İKEMP": "İstanbul Müzesi Projesi",
     ARB: "Arşiv bağışı",
     "KİB": "Kitap bağışı",
     "ÖTY": "Öteki yayınlar",
@@ -2135,7 +2208,9 @@ function activityText(row) {
 function activityCodeLabels(records) {
   return records.reduce((labels, row) => {
     const code = row.activity_code_base || row.activity_code;
-    if (code && !labels[code]) labels[code] = `${activityChartLabel(row)} (${code})`;
+    // The filter lists base codes, so it is named for the base code: the first row met may
+    // carry a narrower one (ATL_STT, "Sözlü tarih atölyesi") that does not stand for all of ATL.
+    if (code && !labels[code]) labels[code] = `${activityChartLabel({ ...row, activity_code: code })} (${code})`;
     return labels;
   }, {});
 }
@@ -2152,7 +2227,11 @@ function sourceAddress(row) {
 
 function makeCitation(row) {
   const accessed = new Date().toLocaleDateString("tr-TR");
-  const { short: title } = titleParts(row);
+  // The citation puts the title in quotation marks; a title that is itself one quoted name
+  // (“Sözlü Tarih Atölyesi-I”) would otherwise be quoted twice.
+  const { short } = titleParts(row);
+  const inner = short.slice(1, -1);
+  const title = /^["“”][^"“”]+["“”]$/.test(short) ? inner : short;
   const date = row.date_display || row.year || contentText("common.unspecified", "Belirtilmemiş");
   const kind = KIND_LABELS[row.item_kind] || row.item_kind || "";
   const source = sourceAddress(row);
@@ -2223,6 +2302,16 @@ function foldText(value) {
     else out += lower.normalize("NFD")[0] || "";
   }
   return out;
+}
+
+// Numbers are matched whole at their start, so "1 mayıs" is not found in "11 Mayıs" or
+// "21 Mayıs"; a short number on its own (a day, an issue number) is matched whole at both
+// ends, so "1" is not found inside "1991" or "15". Words are matched anywhere, as before.
+// (The front page searches the same way: raf-art.js, termIn.)
+function termMatches(haystack, term) {
+  if (!/^\d/.test(term)) return haystack.includes(term);
+  const end = /^\d{1,3}$/.test(term) ? "([^0-9]|$)" : "";
+  return new RegExp(`(^|[^0-9])${term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}${end}`).test(haystack);
 }
 
 // A search is its words, all of which must occur; words in quotes must occur together.

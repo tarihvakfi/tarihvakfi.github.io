@@ -48,7 +48,26 @@ function searchTerms(q){
   f.replace(/"([^"]*)"?|(\S+)/g, (m, phrase, word) => { const t = (phrase !== undefined ? phrase : word).trim().replace(/\s+/g, ' '); if (t) out.push(t); return ''; });
   return out;
 }
-const matchTerms = (hay, terms) => terms.every(t => hay.includes(t));
+/* Numbers are matched whole at their start, so "1 mayıs" is not found in "11 Mayıs" or
+   "21 Mayıs"; a short number on its own (a day, an issue number) is matched whole at both
+   ends, so "1" is not found inside "1991" or "15". Words are matched anywhere, as before. */
+function termIn(hay, t){
+  if (!/^\d/.test(t)) return hay.includes(t);
+  const end = /^\d{1,3}$/.test(t) ? '([^0-9]|$)' : '';
+  return new RegExp('(^|[^0-9])' + t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + end).test(hay);
+}
+const matchTerms = (hay, terms) => terms.every(t => termIn(hay, t));
+/* Where a record stands in time, as one number (yyyymmdd). A full date is itself. A date that
+   names only a month ("Mart 1993", "Şubat–Mart 1991") stands at the start of that month, and
+   one that names only a year or a span of years at the start of its year, so the months of a
+   year follow each other whether or not the day is known. */
+const MONTHS_FOLDED = MONTHS.map(m => fold(m));
+function dateOrder(iso, label, year){
+  if (iso) return +iso.replace(/-/g, '');
+  const l = fold(String(label || '')); let month = 0, at = Infinity;
+  MONTHS_FOLDED.forEach((m, i) => { const j = l.indexOf(m); if (j !== -1 && j < at) { at = j; month = i + 1; } });
+  return (+year || 9999) * 10000 + month * 100;
+}
 const esc = s => s.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt = n => n.toLocaleString('tr-TR');
 const STOP = new Set(fold('ve ile için bir olarak tarih vakfı vakfının vakfı’nın konferansı konferans paneli panel söyleşi söyleşisi semineri seminer toplantısı toplantı sergisi sergi yayını kitap kitabı sayısı sayı dergisi dergi projesi proje istanbul türkiye üzerine hakkında yılı ilk olan gibi atölyesi atölye sempozyumu moderatör konuşması').split(' '));
@@ -113,7 +132,7 @@ function normalizeRow(row){
   const review = status === 'needs_review' || status === 'uncertain_category';
   /* the yellow slip: an editor's open question first, otherwise "tarihi?" on a loose date */
   const mark = review ? SLIP[status] : approx ? SLIP.uncertain_date : '';
-  return {id: clean(row.id), key: keyOf(year, label, title), year, label, prec, review, approx, slip: mark, iso, title: t, cats: cat ? [cat] : [], kind, status, note, n: 1,
+  return {id: clean(row.id), key: keyOf(year, label, title), year, label, ord: dateOrder(iso, label, year), prec, review, approx, slip: mark, iso, title: t, cats: cat ? [cat] : [], kind, status, note, n: 1,
     code: CODE_FAM[full] ? full : code, group: clean(row.activity_group), img: imagePath(row.gorsel || row.image), credit: clean(row.gorsel_kaynak || row.image_credit)};
 }
 /* what a record is drawn as: the activity code, checked against its activity
@@ -257,5 +276,5 @@ function shelfHTML(list, opts = {}){
   }).join('');
 }
 
-window.TVKArt = {KINDS, KL, ST, STL, PREC, REVIEW, ASK, askOf, searchTerms, matchTerms, CONTRIB, itemUrl, MONTHS, SERIES, FAMS, ERAS, eraOf, catFam, kindFam, foldChar, fold, esc, fmt, STOP, fixLabel, CODE_FAM, IMG_DIR, clean, publicCategory, isSecret, splitNote, dateLabel, recordKey, imagePath, normalizeRow, finishRecord, prepareRecords, FAMW, signature, hsh, unq, NOUNY, isName, MON, COVERS, POSTERS, artType, parseBook, parseMag, parseTalk, dayMon, SLIP, slip, artHTML, objHTML, shelfHTML};
+window.TVKArt = {KINDS, KL, ST, STL, PREC, REVIEW, ASK, askOf, searchTerms, matchTerms, termIn, dateOrder, CONTRIB, itemUrl, MONTHS, SERIES, FAMS, ERAS, eraOf, catFam, kindFam, foldChar, fold, esc, fmt, STOP, fixLabel, CODE_FAM, IMG_DIR, clean, publicCategory, isSecret, splitNote, dateLabel, recordKey, imagePath, normalizeRow, finishRecord, prepareRecords, FAMW, signature, hsh, unq, NOUNY, isName, MON, COVERS, POSTERS, artType, parseBook, parseMag, parseTalk, dayMon, SLIP, slip, artHTML, objHTML, shelfHTML};
 })();
