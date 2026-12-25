@@ -186,6 +186,24 @@
       <div class="db-panel-foot" id="dashboardYearNote"></div>
     </div>
 
+    <!-- ── Panel 2: Year × month ── -->
+    <div class="db-panel section">
+      <div class="db-panel-head">
+        <div>
+          <h2 data-content="dashboard.chart.month.title">Yıllara ve aylara göre faaliyetler</h2>
+          <p data-content="dashboard.chart.month.text">Her kutu bir ay. Renk koyulaştıkça o aya tarihlenen faaliyet artar.</p>
+        </div>
+        <div class="db-toggle" role="group" aria-label="Sayılan faaliyetler">
+          <button type="button" data-month-chart="all" aria-pressed="true">Tümü</button>
+          <button type="button" data-month-chart="no-publications" aria-pressed="false">Yayınlar hariç</button>
+        </div>
+      </div>
+      <div class="db-panel-body">
+        <div id="dashboardMonthChart" class="loading">Veri yükleniyor…</div>
+      </div>
+      <div class="db-panel-foot" id="dashboardMonthNote"></div>
+    </div>
+
     <!-- ── Row 2: Period + Quality side by side ── -->
     <div class="db-grid-2 section">
 
