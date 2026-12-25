@@ -29,7 +29,7 @@ const PRECISION_LABELS = {
 const PRECISION_COLORS = {
   day: "#4f7b5b",
   month: "#86a590",
-  approx: "#a26f26",
+  approx: "#b9c9bd",
 };
 const REVIEW_LABELS = {
   needs_review: "Editör incelemesi bekliyor",
@@ -55,7 +55,7 @@ const ACTIVITY_GROUPS = ["Toplantılar", "Yayınlar", "Toplantı ve yayın dış
 const ACTIVITY_GROUP_LABELS = {
   Toplantılar: "Toplantılar",
   Yayınlar: "Yayınlar",
-  "Toplantı ve yayın dışı etkinlikler": "Etkinlikler",
+  "Toplantı ve yayın dışı etkinlikler": "Öteki etkinlikler",
   Projeler: "Projeler",
   BBM: "Bilgi-Belge Merkezi",
   "Bilgi-Belge Merkezi": "Bilgi-Belge Merkezi",
@@ -66,8 +66,8 @@ const ACTIVITY_GROUP_COLORS = {
   Yayınlar: "#8a2f2f",
   "Toplantı ve yayın dışı etkinlikler": "#a26f26",
   Projeler: "#626b45",
-  BBM: "#7b7169",
-  "Bilgi-Belge Merkezi": "#7b7169",
+  BBM: "#6f5f8f",
+  "Bilgi-Belge Merkezi": "#6f5f8f",
 };
 
 const ACTIVITY_CODE_INFO = {
@@ -203,7 +203,7 @@ document.addEventListener("DOMContentLoaded", () => {
       if (codes) codes.innerHTML = `<tr><td colspan="4">Kod listesi şu anda yüklenemedi.</td></tr>`;
       return;
     }
-    document.querySelector("main")?.insertAdjacentHTML(
+    (document.querySelector("main") || document.querySelector(".page-shell"))?.insertAdjacentHTML(
       "afterbegin",
       `<div class="error">Veri yüklenemedi. Siteyi yerel olarak görüntülerken <code>python3 -m http.server</code> ile açmayı deneyin.<br>${escapeHtml(error.message)}</div>`,
     );
@@ -753,6 +753,7 @@ function setArchiveView(view) {
 }
 
 function initDashboard() {
+  initChartTips();
   setupFilterOptions("dashboard", allRecords);
   readUrlState("dashboard");
   addFilterListeners(["dashboardSearch", "dashboardKind", "dashboardPeriod", "dashboardStatus", "dashboardCode", "dashboardYearFrom", "dashboardYearTo"], () => {
@@ -809,6 +810,33 @@ function readUrlState(prefix) {
   if (prefix === "dashboard" && page > 1) dashboardPage = Math.floor(page);
 }
 
+// The filters chosen on a page, as they are written into an address.
+function filterParams(prefix) {
+  const params = new URLSearchParams();
+  URL_FILTERS.forEach(([name, key]) => {
+    const element = document.getElementById(`${prefix}${name}`);
+    let value = element ? element.value.trim() : "";
+    if (!value) return;
+    if (name === "Period") value = String(periodNumberFromText(value) || "");
+    if (name === "YearFrom" && value === element.min) return;
+    if (name === "YearTo" && value === element.max) return;
+    if (value) params.set(key, value);
+  });
+  return params;
+}
+
+// The archive, opened with the filters chosen on Görsel Özet and narrowed further by what was
+// clicked in a chart (a year, a period, an activity code, a date precision).
+function dashboardArchiveHref(extra = {}) {
+  const params = filterParams("dashboard");
+  Object.entries(extra).forEach(([key, value]) => {
+    if (value === "" || value == null) params.delete(key);
+    else params.set(key, String(value));
+  });
+  const query = params.toString();
+  return `archive.html${query ? `?${query}` : ""}`;
+}
+
 function writeUrlState(prefix) {
   const params = new URLSearchParams();
   URL_FILTERS.forEach(([name, key]) => {
@@ -826,7 +854,6 @@ function writeUrlState(prefix) {
     if (archiveView === "table") params.set("view", "table");
     if (archivePage > 1) params.set("page", String(archivePage));
   }
-  if (prefix === "dashboard" && dashboardPage > 1) params.set("page", String(dashboardPage));
   const query = params.toString();
   try {
     window.history.replaceState(window.history.state, "", `${window.location.pathname}${query ? `?${query}` : ""}${window.location.hash}`);
@@ -1477,32 +1504,56 @@ function renderDashboard() {
   const entryCount = groupRows(filtered).length;
   renderMetrics("dashboardMetrics", filtered);
   // the figures on this page count activities (table rows); records are given beside them
-  setText("dbHeroTotal", formatCount(filtered.length));
   setText("dbHeroCount", formatCount(filtered.length));
   setText("dbRecordCount", formatCount(entryCount));
   renderYearChart("dashboardYearChart", filtered);
   renderPeriodChart("dashboardPeriodChart", filtered);
   renderCategoryChart("dashboardCategoryChart", filtered);
   renderQualityChart("dashboardQualityChart", filtered);
+  renderDashboardNotes(filtered);
   renderDashboardTable(filtered);
   writeUrlState("dashboard");
 }
 
+// A short sample of the records the charts count; the whole list is the archive's job.
+const DASHBOARD_SAMPLE_SIZE = 10;
+
 function renderDashboardTable(records) {
   const entries = groupRows(sortRecords(records));
-  const pageCount = Math.max(1, Math.ceil(entries.length / PAGE_SIZE));
-  dashboardPage = Math.min(dashboardPage, pageCount);
-  const start = (dashboardPage - 1) * PAGE_SIZE;
-  const visible = entries.slice(start, start + PAGE_SIZE);
+  const visible = entries.slice(0, DASHBOARD_SAMPLE_SIZE);
   const target = document.getElementById("dashboardTable");
   if (!target) return;
   target.innerHTML = entries.length
     ? renderArchiveTable(visible)
     : `<div class="error">${escapeHtml(contentText("common.no_results", "Bu filtrelerle kayıt bulunamadı."))}</div>`;
-  renderPagination("dashboardPagination", dashboardPage, pageCount, (page) => {
-    dashboardPage = page;
-    renderDashboard();
-  });
+  const more = document.getElementById("dashboardPagination");
+  if (more) {
+    more.innerHTML = entries.length > visible.length
+      ? `<span>${escapeHtml(formatTemplate("İlk {shown} kayıt gösteriliyor.", { shown: formatCount(visible.length) }))}</span> <a href="${escapeAttr(dashboardArchiveHref())}">${escapeHtml(formatTemplate("{count} kaydın tümünü Arşiv’de görün", { count: formatCount(entries.length) }))}</a>`
+      : "";
+  }
+}
+
+// What a chart says, in a sentence under it: the busiest year and period, and how many
+// types the list of the most frequent ones is taken from.
+function renderDashboardNotes(records) {
+  const top = (counts) => Object.entries(counts).sort((a, b) => b[1] - a[1])[0];
+  const byYear = countBy(records.filter((row) => row.year), (row) => row.year);
+  const byPeriod = countBy(records.filter((row) => row.period), (row) => row.period);
+  const typeCount = new Set(records.map(baseActivityLabel)).size;
+  const year = top(byYear);
+  const period = top(byPeriod);
+  const click = "Bir çubuğa tıklayınca o yılın kayıtları açılır.";
+  setText("dashboardYearNote", year && Object.keys(byYear).length > 1
+    ? `${formatTemplate("En yoğun yıl {year}: {count} faaliyet.", { year: year[0], count: formatCount(year[1]) })} ${click}`
+    : (year ? click : ""));
+  setText("dashboardPeriodNote", period && Object.keys(byPeriod).length > 1
+    ? formatTemplate("En yoğun dönem {period}: {count} faaliyet. Bir döneme tıklayınca o dönemin kayıtları Arşiv’de açılır.", { period: shortPeriodLabel(period[0]), count: formatCount(period[1]) })
+    : "");
+  const open = "Bir türe tıklayınca o türün kayıtları Arşiv’de açılır.";
+  setText("dashboardCategoryNote", typeCount > CATEGORY_CHART_SIZE
+    ? `${formatTemplate("{total} türün en sık {shown} tanesi gösteriliyor.", { total: formatCount(typeCount), shown: CATEGORY_CHART_SIZE })} ${open}`
+    : (typeCount ? open : ""));
 }
 
 function filterRecords(prefix, records) {
@@ -1714,27 +1765,48 @@ function renderPagination(targetId, current, total, onChange) {
   target.querySelector("[data-page-next]")?.addEventListener("click", () => onChange(Math.min(total, current + 1)));
 }
 
+// The activity areas the charts are drawn in. One list and one colour for each, on every
+// chart of the page: a row whose group is not one of the five is counted under "Öteki".
+const CHART_GROUPS = [...ACTIVITY_GROUPS, "Öteki"];
+const CHART_GROUP_LABELS = { ...ACTIVITY_GROUP_LABELS, "Öteki": "Öteki" };
+const CHART_GROUP_COLORS = { ...ACTIVITY_GROUP_COLORS, "Öteki": "#b3aca3" };
+
+function chartGroupOf(row) {
+  const group = row.activity_group === "Bilgi-Belge Merkezi" ? "BBM" : row.activity_group;
+  return ACTIVITY_GROUPS.includes(group) ? group : "Öteki";
+}
+
+function chartGroupsIn(records) {
+  const present = new Set(records.map(chartGroupOf));
+  return CHART_GROUPS.filter((group) => group !== "Öteki" || present.has(group));
+}
+
 function renderYearChart(targetId, records) {
   const target = document.getElementById(targetId);
   if (!target) return;
-  const years = unique(records.map((row) => row.year).filter(Boolean)).sort((a, b) => Number(a) - Number(b));
-  const kinds = ["event", "publication", "organizational", "project"];
-  const isHomeChart = targetId === "homeYearChart";
-  const data = years.map((year) => {
-    const rows = records.filter((row) => row.year === year);
-    return {
-      label: year,
-      values: Object.fromEntries(kinds.map((kind) => [kind, rows.filter((row) => row.item_kind === kind).length])),
-    };
+  const present = records.map((row) => Number(row.year)).filter(Boolean);
+  // every year between the first and the last, so a year without records shows as a gap
+  const years = [];
+  if (present.length) for (let year = Math.min(...present); year <= Math.max(...present); year += 1) years.push(String(year));
+  const groups = chartGroupsIn(records);
+  const byYear = new Map(years.map((year) => [year, Object.fromEntries(groups.map((group) => [group, 0]))]));
+  records.forEach((row) => {
+    const values = byYear.get(String(row.year));
+    if (values) values[chartGroupOf(row)] += 1;
   });
-  target.innerHTML = stackedBarSvg(data, kinds, {
-    height: isHomeChart ? 260 : 300,
-    minWidth: isHomeChart ? 960 : 760,
-    // all the years side by side when there is room for them; narrower screens scroll
-    fitWidth: isHomeChart ? 0 : Math.floor(target.getBoundingClientRect().width),
-    labelEvery: years.length > 18 ? 5 : 1,
-    showValues: !isHomeChart,
-    rotateLabels: false,
+  const data = years.map((year) => ({ label: year, values: byYear.get(year), href: `index.html#y${year}` }));
+  const available = Math.floor(target.getBoundingClientRect().width);
+  target.innerHTML = stackedBarSvg(data, groups, {
+    labels: CHART_GROUP_LABELS,
+    colors: CHART_GROUP_COLORS,
+    height: 300,
+    // all the years side by side at any width: on a phone the bars are thinner and the
+    // figures above them are left to the box that opens under a finger
+    minWidth: 280,
+    fitWidth: available,
+    labelEvery: years.length > 18 ? (available < 560 ? 10 : 5) : 1,
+    showValues: true,
+    unit: "faaliyet",
     ariaLabel: "Yıllara göre faaliyet sayısı grafiği",
   });
 }
@@ -1743,17 +1815,20 @@ function renderPeriodChart(targetId, records) {
   const target = document.getElementById(targetId);
   if (!target) return;
   const periods = unique(records.map((row) => row.period)).sort((a, b) => a.localeCompare(b, "tr"));
+  const groups = chartGroupsIn(records);
   const data = periods.map((period) => {
     const rows = records.filter((row) => row.period === period);
     return {
       label: shortPeriodLabel(period),
       detail: periodRangeLabel(period),
-      values: Object.fromEntries(ACTIVITY_GROUPS.map((group) => [group, rows.filter((row) => row.activity_group === group).length])),
+      href: dashboardArchiveHref({ period: periodNumberFromText(period) || "" }),
+      values: Object.fromEntries(groups.map((group) => [group, rows.filter((row) => chartGroupOf(row) === group).length])),
     };
   });
-  target.innerHTML = stackedHorizontalBarSvg(data, ACTIVITY_GROUPS, {
-    labels: ACTIVITY_GROUP_LABELS,
-    colors: ACTIVITY_GROUP_COLORS,
+  target.innerHTML = stackedHorizontalBarSvg(data, groups, {
+    labels: CHART_GROUP_LABELS,
+    colors: CHART_GROUP_COLORS,
+    unit: "faaliyet",
     ariaLabel: "Dönemlere göre faaliyet alanları grafiği",
   });
 }
@@ -1768,33 +1843,79 @@ function renderKindChart(targetId, records) {
   target.innerHTML = kindDonutSvg(data);
 }
 
+const CATEGORY_CHART_SIZE = 16;
+
+// A type's name as the code filter lists it: one name for a base code, whatever place or
+// series suffix a row carries, so a bar and the archive list it opens count the same rows.
+function baseActivityLabel(row) {
+  const code = row.activity_code_base || row.activity_code || "";
+  return activityChartLabel({ ...row, activity_code: code });
+}
+
 function renderCategoryChart(targetId, records) {
   const target = document.getElementById(targetId);
   if (!target) return;
   const byLabel = records.reduce((acc, row) => {
-    const label = activityChartLabel(row);
-    if (!acc[label]) acc[label] = { value: 0, code: row.activity_code || row.activity_code_base || "", group: row.activity_group || "" };
+    const label = baseActivityLabel(row);
+    if (!acc[label]) acc[label] = { value: 0, code: row.activity_code_base || row.activity_code || "", group: chartGroupOf(row) };
     acc[label].value += 1;
     return acc;
   }, {});
   const data = Object.entries(byLabel)
     .sort((a, b) => b[1].value - a[1].value)
-    .slice(0, 16)
-    .map(([label, item]) => ({ label, value: item.value, color: ACTIVITY_GROUP_COLORS[item.group] || "#8a2f2f", detail: item.code }));
-  target.innerHTML = horizontalBarSvg(data, { height: Math.max(430, data.length * 48), labelWidth: 300, width: 980, rowHeight: 48, barHeight: 26 });
+    .slice(0, CATEGORY_CHART_SIZE)
+    .map(([label, item]) => ({
+      label,
+      value: item.value,
+      color: CHART_GROUP_COLORS[item.group],
+      detail: CHART_GROUP_LABELS[item.group],
+      href: item.code ? dashboardArchiveHref({ code: item.code }) : "",
+    }));
+  const groups = CHART_GROUPS.filter((group) => data.some((item) => item.detail === CHART_GROUP_LABELS[group]));
+  target.innerHTML = horizontalBarSvg(data, { unit: "faaliyet", ariaLabel: "En sık faaliyet türleri grafiği" })
+    + (data.length ? legend(groups.map((group) => ({ label: CHART_GROUP_LABELS[group], color: CHART_GROUP_COLORS[group] }))) : "");
 }
 
 function renderQualityChart(targetId, records) {
   const target = document.getElementById(targetId);
   if (!target) return;
-  // how exactly the dates are known; rows waiting for an editor are a separate, small count
+  // how exactly the dates are known, as shares of one whole; rows waiting for an editor
+  // are a separate, small count
   const counts = countBy(records, (row) => row._precision);
-  const data = PRECISION_ORDER.filter((key) => counts[key]).map((key) => ({ label: PRECISION_LABELS[key], value: counts[key], color: PRECISION_COLORS[key] }));
-  target.innerHTML = horizontalBarSvg(data, { height: 230 });
+  const total = records.length;
+  const data = PRECISION_ORDER.filter((key) => counts[key]).map((key) => ({
+    label: PRECISION_LABELS[key],
+    value: counts[key],
+    color: PRECISION_COLORS[key],
+    href: dashboardArchiveHref({ status: key }),
+  }));
+  target.innerHTML = shareBarHtml(data, total, { unit: "faaliyet", ariaLabel: "Tarih kesinliği grafiği" });
   setText(
     "dashboardReviewNote",
     contentFormat("dashboard.chart.precision.review", { count: formatCount(records.filter((row) => row._review).length) }, "Editör incelemesi bekleyen: {count} faaliyet"),
   );
+}
+
+// Parts of one whole: a single bar divided by share, and under it each part with its count
+// and percentage.
+function shareBarHtml(data, total, options = {}) {
+  if (!data.length || !total) return `<div class="loading">Bu filtrelerle grafik verisi yok.</div>`;
+  const percent = (value) => `%${String(Math.round((value / total) * 1000) / 10).replace(".", ",")}`;
+  const unit = options.unit ? ` ${options.unit}` : "";
+  return `
+    <div class="share-chart" role="img" aria-label="${escapeAttr(`${options.ariaLabel || "Dağılım"}: ${data.map((item) => `${item.label} ${percent(item.value)}`).join(", ")}`)}">
+      <div class="share-bar">${data.map((item) => `<span style="width:${(item.value / total) * 100}%;background:${escapeAttr(item.color)}" data-tip="${escapeAttr(`${item.label}: ${formatCount(item.value)}${unit} (${percent(item.value)})`)}"></span>`).join("")}</div>
+    </div>
+    <ul class="share-list">
+      ${data.map((item) => `
+        <li>
+          <i class="swatch" style="background:${escapeAttr(item.color)}"></i>
+          ${item.href ? `<a href="${escapeAttr(item.href)}">${escapeHtml(item.label)}</a>` : `<span>${escapeHtml(item.label)}</span>`}
+          <strong>${escapeHtml(formatCount(item.value))}</strong>
+          <small>${escapeHtml(percent(item.value))}</small>
+        </li>`).join("")}
+    </ul>
+  `;
 }
 
 function shortPeriodLabel(period) {
@@ -1977,6 +2098,21 @@ function assignActivityCode(itemKind, category, rawText, description) {
   return fallbackActivity("event", haystack, fallbackNote);
 }
 
+// Round steps for a value axis: 0, 50, 100, 150… rather than quarters of the largest value.
+function niceTicks(max, count = 4) {
+  const rough = Math.max(1, max) / count;
+  const power = 10 ** Math.floor(Math.log10(rough));
+  const step = Math.max(1, [1, 2, 2.5, 5, 10].map((m) => m * power).find((value) => value >= rough));
+  const ticks = [];
+  for (let value = 0; value < max + step; value += step) ticks.push(value);
+  return ticks;
+}
+
+// The text of the box shown over a bar: a heading line, then one line for each part.
+function chartTip(title, parts) {
+  return [title, ...parts.filter((part) => part[1]).map((part) => `${part[0]}: ${formatCount(part[1])}`)].join("\n");
+}
+
 function stackedBarSvg(data, keys, options = {}) {
   if (!data.length) return `<div class="loading">Bu filtrelerle grafik verisi yok.</div>`;
   const height = options.height || 280;
@@ -1985,67 +2121,71 @@ function stackedBarSvg(data, keys, options = {}) {
   const minWidth = options.minWidth || 760;
   const fits = options.fitWidth >= minWidth;
   const width = fits ? options.fitWidth : Math.max(minWidth, data.length * (options.stepWidth || 30) + 92);
+  const unit = options.unit ? ` ${options.unit}` : "";
   const chartTop = 24;
   const chartBottom = height - 46;
-  const chartLeft = 56;
-  const chartRight = width - 18;
+  const chartLeft = 44;
+  const chartRight = width - 8;
   const chartHeight = chartBottom - chartTop;
   const step = (chartRight - chartLeft) / data.length;
-  const gap = options.gap == null ? (step < 26 ? 5 : 7) : options.gap;
-  const barWidth = Math.max(9, step - gap);
-  // three figures side by side need about 26 units; below that the totals are set smaller
+  const gap = options.gap == null ? (step < 12 ? 1.5 : step < 26 ? 4 : 7) : options.gap;
+  const barWidth = Math.max(2, step - gap);
+  // three figures side by side need about 26 units; below that the totals are set smaller,
+  // and on a phone they are left to the box that opens over a bar
   const valueStyle = step < 26 ? ' style="font-size:10px"' : "";
-  const max = Math.max(...data.map((item) => keys.reduce((sum, key) => sum + (item.values[key] || 0), 0)), 1);
+  const showValues = options.showValues !== false && step >= 19;
+  const totals = data.map((item) => keys.reduce((sum, key) => sum + (item.values[key] || 0), 0));
+  const tickValues = niceTicks(Math.max(...totals, 1));
+  const max = tickValues[tickValues.length - 1];
   const labelEvery = Math.max(1, Number(options.labelEvery || 1));
-  const tickFractions = [0, 0.25, 0.5, 0.75, 1];
-  const ticks = tickFractions
-    .map((fraction) => {
-      const y = chartBottom - fraction * chartHeight;
-      const value = Math.round(max * fraction);
+  const ticks = tickValues
+    .map((value) => {
+      const y = chartBottom - (value / max) * chartHeight;
       return `
-        <line x1="${chartLeft}" y1="${y}" x2="${chartRight}" y2="${y}" stroke="#eadfce" stroke-width="1" />
-        <text class="axis-tick" x="${chartLeft - 9}" y="${y + 4}" text-anchor="end">${value}</text>
+        ${value ? `<line x1="${chartLeft}" y1="${y}" x2="${chartRight}" y2="${y}" stroke="#eadfce" stroke-width="1" />` : ""}
+        <text class="axis-tick" x="${chartLeft - 8}" y="${y + 4}" text-anchor="end">${formatCount(value)}</text>
       `;
     })
     .join("");
   const bars = data
     .map((item, index) => {
       let y = chartBottom;
-      const x = chartLeft + index * (barWidth + gap);
-      const total = keys.reduce((sum, key) => sum + (item.values[key] || 0), 0);
+      const x = chartLeft + index * step + gap / 2;
+      const total = totals[index];
       const parts = keys
         .map((key) => {
           const value = item.values[key] || 0;
+          if (!value) return "";
           const h = (value / max) * chartHeight;
           y -= h;
-          return `<rect x="${x}" y="${y}" width="${barWidth}" height="${h}" fill="${colors[key] || "#7b7169"}"><title>${escapeHtml(item.label)} ${escapeHtml(labels[key] || key)}: ${value}</title></rect>`;
+          return `<rect x="${x}" y="${y}" width="${barWidth}" height="${h}" fill="${colors[key] || "#7b7169"}" />`;
         })
         .join("");
       const labelY = chartBottom + 20;
-      const nextItem = data[index + 1];
-      const nextIsLast = index === data.length - 2;
       const numericLabel = Number(item.label);
-      const numericNextLabel = Number(nextItem && nextItem.label);
-      const collidesWithLast = nextIsLast
-        && Number.isFinite(numericLabel)
-        && Number.isFinite(numericNextLabel)
-        && Math.abs(numericNextLabel - numericLabel) <= 1;
-      const shouldShowLabel = (index % labelEvery === 0 || index === data.length - 1) && !collidesWithLast;
+      // with a label every five or ten bars, the round years carry them
+      const shouldShowLabel = labelEvery === 1
+        || (Number.isFinite(numericLabel) ? numericLabel % labelEvery === 0 : index % labelEvery === 0);
       const label = shouldShowLabel
         ? `<text class="bar-label" x="${x + barWidth / 2}" y="${labelY}" text-anchor="middle">${escapeHtml(item.label)}</text>`
         : "";
-      const value = options.showValues === false
-        ? ""
-        : `<text class="bar-value"${valueStyle} x="${x + barWidth / 2}" y="${Math.max(12, y - 5)}" text-anchor="middle">${total}</text>`;
-      return `${parts}${value}${label}`;
+      const value = showValues && total
+        ? `<text class="bar-value"${valueStyle} x="${x + barWidth / 2}" y="${Math.max(12, y - 5)}" text-anchor="middle">${total}</text>`
+        : "";
+      const tip = chartTip(`${item.label}: ${formatCount(total)}${unit}`, keys.map((key) => [labels[key] || key, item.values[key] || 0]));
+      // the whole column answers to the pointer, also above a short bar
+      const hit = `<rect class="bar-hit" x="${chartLeft + index * step}" y="${chartTop}" width="${step}" height="${chartHeight}" fill="transparent" />`;
+      const column = `${hit}${parts}${value}${label}`;
+      return item.href && total
+        ? `<a class="bar-col" href="${escapeAttr(item.href)}" data-tip="${escapeAttr(tip)}" aria-label="${escapeAttr(tip.replace(/\n/g, ", "))}">${column}</a>`
+        : `<g class="bar-col" data-tip="${escapeAttr(tip)}">${column}</g>`;
     })
     .join("");
   return `
-    <div style="overflow-x:auto">
-      <svg class="chart" style="${fits ? "width:100%" : `min-width:${width}px`}" viewBox="0 0 ${width} ${height}" role="img" aria-label="${escapeAttr(options.ariaLabel || "Kayıt sayısı grafiği")}">
+    <div class="chart-scroll">
+      <svg class="chart" style="${fits ? "width:100%" : `min-width:${width}px`}" viewBox="0 0 ${width} ${height}" role="group" aria-label="${escapeAttr(options.ariaLabel || "Kayıt sayısı grafiği")}">
         ${ticks}
-        <line x1="${chartLeft}" y1="${chartBottom}" x2="${chartRight}" y2="${chartBottom}" stroke="#ded4c7" />
-        <line x1="${chartLeft}" y1="${chartTop}" x2="${chartLeft}" y2="${chartBottom}" stroke="#ded4c7" />
+        <line x1="${chartLeft}" y1="${chartBottom}" x2="${chartRight}" y2="${chartBottom}" stroke="#cfc6b8" />
         ${bars}
       </svg>
     </div>
@@ -2057,6 +2197,7 @@ function stackedHorizontalBarSvg(data, keys, options = {}) {
   if (!data.length) return `<div class="loading">Bu filtrelerle grafik verisi yok.</div>`;
   const labels = options.labels || KIND_LABELS;
   const colors = options.colors || KIND_COLORS;
+  const unit = options.unit ? ` ${options.unit}` : "";
   const totals = data.map((item) => keys.reduce((sum, key) => sum + (item.values[key] || 0), 0));
   const max = Math.max(...totals, 1);
   const rows = data
@@ -2068,22 +2209,24 @@ function stackedHorizontalBarSvg(data, keys, options = {}) {
         .map((key) => {
           const value = item.values[key] || 0;
           const percent = total ? (value / total) * 100 : 0;
-          return `<span class="stacked-segment" style="width:${percent}%;background:${escapeAttr(colors[key] || "#7b7169")}" title="${escapeAttr(`${item.label} ${labels[key] || key}: ${value}`)}"></span>`;
+          return `<span class="stacked-segment" style="width:${percent}%;background:${escapeAttr(colors[key] || "#7b7169")}"></span>`;
         })
         .join("");
+      const tip = chartTip(`${item.label}${item.detail ? ` (${item.detail})` : ""}: ${formatCount(total)}${unit}`, keys.map((key) => [labels[key] || key, item.values[key] || 0]));
+      const tag = item.href ? "a" : "div";
       return `
-        <div class="stacked-row">
+        <${tag} class="stacked-row"${item.href ? ` href="${escapeAttr(item.href)}"` : ""} data-tip="${escapeAttr(tip)}">
           <span class="stacked-label"><strong>${escapeHtml(item.label)}</strong>${item.detail ? `<small>${escapeHtml(item.detail)}</small>` : ""}</span>
           <span class="stacked-track">
             <span class="stacked-scale" style="width:${scaledWidth}%">${segments}</span>
           </span>
           <strong class="stacked-value">${total.toLocaleString("tr-TR")}</strong>
-        </div>
+        </${tag}>
       `;
     })
     .join("");
   return `
-    <div class="stacked-list" role="img" aria-label="${escapeAttr(options.ariaLabel || "Katmanlı yatay çubuk grafik")}">
+    <div class="stacked-list" role="group" aria-label="${escapeAttr(options.ariaLabel || "Katmanlı yatay çubuk grafik")}">
       ${rows}
     </div>
     ${legend(keys.map((key) => ({ label: labels[key] || key, color: colors[key] || "#7b7169" })))}
@@ -2145,25 +2288,70 @@ function kindDonutSvg(data) {
 function horizontalBarSvg(data, options = {}) {
   if (!data.length) return `<div class="loading">Bu filtrelerle grafik verisi yok.</div>`;
   const max = Math.max(...data.map((item) => item.value), 1);
+  const unit = options.unit ? ` ${options.unit}` : "";
   return `
-    <div class="bar-list" role="img" aria-label="Yatay çubuk grafik">
+    <div class="bar-list" role="group" aria-label="${escapeAttr(options.ariaLabel || "Yatay çubuk grafik")}">
       ${data
-    .map((item, index) => {
+    .map((item) => {
       const percent = Math.max(1.5, (item.value / max) * 100);
       const value = Number(item.value).toLocaleString("tr-TR");
+      const tip = `${item.label}: ${value}${unit}${item.detail ? `\n${item.detail}` : ""}`;
+      const tag = item.href ? "a" : "div";
       return `
-        <div class="bar-row" title="${escapeAttr(item.detail ? `${item.label} (${item.detail}): ${value}` : `${item.label}: ${value}`)}">
+        <${tag} class="bar-row"${item.href ? ` href="${escapeAttr(item.href)}"` : ""} data-tip="${escapeAttr(tip)}">
           <span class="bar-list-label">${escapeHtml(trimText(item.label, options.labelMax || 34))}</span>
           <span class="bar-track">
             <span class="bar-fill" style="width:${percent}%; background:${escapeAttr(item.color)}"></span>
           </span>
           <strong class="bar-list-value">${escapeHtml(value)}</strong>
-        </div>
+        </${tag}>
       `;
     })
     .join("")}
     </div>
   `;
+}
+
+// One box for every chart on the page: it opens over whatever carries data-tip, under the
+// pointer, on keyboard focus, and under a finger.
+function initChartTips() {
+  if (document.getElementById("chartTip")) return;
+  const tip = document.createElement("div");
+  tip.id = "chartTip";
+  tip.className = "chart-tip";
+  tip.hidden = true;
+  document.body.appendChild(tip);
+  let current = null;
+  const hide = () => {
+    tip.hidden = true;
+    current = null;
+  };
+  const show = (target, x, y) => {
+    if (current !== target) {
+      const [head, ...rest] = String(target.dataset.tip || "").split("\n");
+      tip.innerHTML = `<strong>${escapeHtml(head)}</strong>${rest.map((line) => `<span>${escapeHtml(line)}</span>`).join("")}`;
+      current = target;
+    }
+    tip.hidden = false;
+    const box = tip.getBoundingClientRect();
+    const left = Math.min(Math.max(8, x + 14), window.innerWidth - box.width - 8);
+    const top = y + 18 + box.height > window.innerHeight ? y - box.height - 12 : y + 18;
+    tip.style.left = `${left}px`;
+    tip.style.top = `${Math.max(8, top)}px`;
+  };
+  document.addEventListener("pointermove", (event) => {
+    const target = event.target.closest ? event.target.closest("[data-tip]") : null;
+    if (target) show(target, event.clientX, event.clientY);
+    else if (current) hide();
+  });
+  document.addEventListener("focusin", (event) => {
+    const target = event.target.closest ? event.target.closest("[data-tip]") : null;
+    if (!target) return;
+    const box = target.getBoundingClientRect();
+    show(target, box.left + box.width / 2, box.top + Math.min(box.height, 40));
+  });
+  document.addEventListener("focusout", hide);
+  window.addEventListener("scroll", hide, { passive: true });
 }
 
 function legend(items) {

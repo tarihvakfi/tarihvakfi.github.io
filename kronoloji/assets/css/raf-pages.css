@@ -108,15 +108,15 @@
 .item-art .item-year{font-size:.92rem;color:var(--ink)}
 
 /* visual summary: figures kept, set on the shelf palette */
-.raf-page .db-hero{background:linear-gradient(90deg,rgba(255,255,255,.07),rgba(0,0,0,.14)),var(--b1);color:#EFE9DA;border-radius:4px;margin:1.5rem max(clamp(1rem,4vw,2.5rem),calc((100% - 1180px)/2 + clamp(1rem,4vw,2.5rem))) 0;padding:clamp(1.5rem,4vw,2.75rem)}
+.raf-page .db-hero{background:linear-gradient(90deg,rgba(255,255,255,.07),rgba(0,0,0,.14)),var(--b1);color:#EFE9DA;border-radius:4px;margin:1.5rem max(clamp(1rem,4vw,2.5rem),calc((100% - 1180px)/2 + clamp(1rem,4vw,2.5rem))) 0;padding:clamp(1.4rem,2.6vw,1.9rem) clamp(1.5rem,4vw,2.75rem)}
 .raf-page .db-hero::before,.raf-page .db-hero::after{content:"";position:absolute;left:0;right:0;height:3px;inset:auto 0;background:none;border-top:1px solid var(--gold);border-bottom:1px solid var(--gold);opacity:.5}
 .raf-page .db-hero::before{top:10px}.raf-page .db-hero::after{bottom:10px}
 .raf-page .db-hero-inner{max-width:none}
 .raf-page .db-hero .eyebrow{color:rgba(239,233,218,.75);font-size:.9rem;letter-spacing:0;text-transform:none;font-weight:500}
-.raf-page .db-hero h1{color:var(--gold);font-size:clamp(2.2rem,5vw,3.8rem)}
+.raf-page .db-hero h1{color:var(--gold);font-size:clamp(1.7rem,3.2vw,2.5rem);margin:0 0 .35rem}
+.raf-page .db-hero .eyebrow{margin:0 0 .35rem}
+.raf-page .db-hero p{max-width:none;font-size:.98rem}
 .raf-page .db-hero p{color:rgba(239,233,218,.85)}
-.raf-page .db-hero-num strong{font-family:var(--serif);font-weight:400;color:var(--gold)}
-.raf-page .db-hero-num span{color:rgba(239,233,218,.7)}
 .raf-page .db-metrics-strip{background:none;border:0}
 .raf-page .metric{background:none;border:0;box-shadow:none}
 .raf-page .metric strong{font-family:var(--serif);font-weight:400;color:var(--ink)}
@@ -125,9 +125,9 @@
 .raf-page .bar-list-value{min-width:3.3rem;text-align:right;font-variant-numeric:tabular-nums}
 .raf-page .db-panel{background:var(--paper-2);border:0;border-radius:8px}
 .raf-page .db-panel-head{border-bottom:1px solid var(--rule)}
-.raf-page .db-panel-head strong{font-family:var(--serif);font-weight:400;font-size:1.3rem}
+.raf-page .db-panel-head h2,.raf-page .db-panel-head strong{font-family:var(--serif);font-weight:400;font-size:1.3rem;line-height:1.25}
 .raf-page .db-panel-foot{border-top:1px solid var(--rule);color:var(--muted)}
-.raf-page .bar-track,.raf-page .stacked-track{background:var(--rule)}
+.raf-page .bar-track,.raf-page .stacked-track{background:rgba(60,45,30,.06)}
 .raf-page .db-count-line{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:.4rem 1.5rem;margin:1rem 0 0}
 .raf-page .db-count-line p{margin:0}
 .raf-page .db-filter-count{display:block;font-size:.95rem;white-space:normal}
@@ -363,7 +363,6 @@ html:has(body[data-page="about"]){scroll-padding-top:1.5rem}
   .card-art .art{zoom:.4}
   .card-art .a-ticket{zoom:.38}
   .raf-page .db-hero-inner{grid-template-columns:1fr}
-  .raf-page .db-hero-num{text-align:left}
 }
 
 /* charts drawn by site.js */
@@ -392,3 +391,33 @@ html:has(body[data-page="about"]){scroll-padding-top:1.5rem}
   .item-art>.a-ticket,.item-art>.a-folder{zoom:1}
 }
 @media (max-width:720px){#itemDetail.has-art{grid-template-columns:minmax(0,1fr)}}
+
+/* visual summary: charts that answer to the pointer and open what they count */
+.raf-page .db-panel-foot:empty{display:none}
+.raf-page .db-panel-foot{font-size:.86rem;line-height:1.5}
+.raf-page .chart-scroll{overflow-x:auto;overflow-y:hidden}
+.raf-page svg .bar-col{cursor:default;outline:0}
+.raf-page svg a.bar-col{cursor:pointer}
+.raf-page svg .bar-col:hover .bar-hit,.raf-page svg a.bar-col:focus-visible .bar-hit{fill:rgba(60,45,30,.07)}
+.raf-page a.stacked-row,.raf-page a.bar-row{color:inherit;text-decoration:none;border-radius:6px;margin:-4px -6px;padding:4px 6px}
+.raf-page a.stacked-row:hover,.raf-page a.bar-row:hover{background:rgba(60,45,30,.06)}
+.raf-page a.stacked-row:focus-visible,.raf-page a.bar-row:focus-visible{outline:2px solid var(--ink);outline-offset:1px}
+.raf-page a.bar-row:hover .bar-list-label,.raf-page a.stacked-row:hover .stacked-label strong{text-decoration:underline;text-underline-offset:2px}
+.raf-page .stacked-segment+.stacked-segment{box-shadow:-1px 0 0 var(--paper-2)}
+.raf-page .legend{background:none;padding:0;margin-top:1rem}
+.chart-tip{position:fixed;z-index:50;pointer-events:none;max-width:min(20rem,calc(100vw - 16px));background:#2a211b;color:#f3ecdf;border-radius:6px;padding:.5rem .7rem;font-family:var(--sans);font-size:.8rem;line-height:1.45;box-shadow:0 6px 18px rgba(0,0,0,.22)}
+.chart-tip strong{display:block;font-weight:600}
+.chart-tip span{display:block;color:rgba(243,236,223,.82)}
+.raf-page .share-bar{display:flex;height:34px;border-radius:5px;overflow:hidden}
+.raf-page .share-bar span{display:block;height:100%;min-width:3px}
+.raf-page .share-bar span+span{box-shadow:-1px 0 0 var(--paper-2)}
+.raf-page .share-list{list-style:none;margin:1.1rem 0 0;padding:0;display:grid;gap:.55rem}
+.raf-page .share-list li{display:grid;grid-template-columns:auto minmax(0,1fr) auto 3.6rem;gap:.6rem;align-items:baseline;font-size:.95rem}
+.raf-page .share-list .swatch{display:inline-block;width:10px;height:10px;border-radius:2px;align-self:center}
+.raf-page .share-list a{color:inherit;text-decoration:underline;text-decoration-color:var(--rule);text-underline-offset:3px}
+.raf-page .share-list a:hover{text-decoration-color:currentColor}
+.raf-page .share-list strong{font-weight:600;font-variant-numeric:tabular-nums}
+.raf-page .share-list small{color:var(--muted);text-align:right;font-variant-numeric:tabular-nums;font-size:.88rem}
+.raf-page #dashboardPagination{display:flex;flex-wrap:wrap;gap:.3rem 1rem;align-items:baseline;justify-content:space-between;font-size:.92rem}
+.raf-page #dashboardPagination a{color:var(--ink);font-weight:600}
+.raf-page .db-grid-2{align-items:start}
