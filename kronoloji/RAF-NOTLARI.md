@@ -227,3 +227,9 @@ python3 -m http.server
   bulmaz); tek başına kısa sayı (1–3 hane) tam eşleşir (`termIn` / `termMatches`).
 - **Kod adları:** Süzgeçte ATL "Atölye / çalıştay" olarak, AKEMP ve İKEMP ayrı adlarla görünür.
 - Atıfta çift tırnak, numarasız kayıt sayfası mesajı ve `preload` uyarıları düzeltildi.
+- **Kopya dosyalar:** Saatlik eşitleme, yarıda kesilen çalışmalarda Drive'da "TV KRONOLOJİ" adlı
+  geçici kopyalar bırakıyordu. Kopyalar artık "TV KRONOLOJI temp conversion …" adını alır, her
+  çalışma bir öncekinden kalanı siler; eskiler için `cleanupLeftoverConversions` bir kez
+  çalıştırılır (`apps-script/XlsxMirrorSync.gs`).
+- **Grupsuz kodlar:** "Faaliyet Kodları" sekmesinde grubu boş bırakılan kodlar (CD, ÖTF) artık
+  "Yer ekleri" sayılıp atlanmaz (`ChronologyPublicApi.gs` → `readActivityCodeMap`).
